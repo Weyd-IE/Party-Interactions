@@ -25,6 +25,7 @@ interface ContentManagerModalProps {
   onRequestAgeGate: (pendingCategoryId?: string) => void;
 }
 
+type ManagerTab = 'categories' | 'cards' | 'backup';
 type StatusFilter = 'all' | 'enabled' | 'disabled' | 'custom';
 
 export function ContentManagerModal({
@@ -36,16 +37,24 @@ export function ContentManagerModal({
   onUpdateStorage,
   onRequestAgeGate,
 }: ContentManagerModalProps) {
+  const [activeTab, setActiveTab] = useState<ManagerTab>('categories');
+
+  // Card list filters
   const [selectedCatId, setSelectedCatId] = useState<string>('all');
+  const [modeFilter, setModeFilter] = useState<DrinkingMode | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [typeFilter, setTypeFilter] = useState<PromptType | 'all'>('all');
   const [search, setSearch] = useState('');
+
+  // Inline two-tap delete confirmation (prefix with 'cat:' or 'entry:')
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState<string | null>(null);
 
   // New category state
   const [newCatName, setNewCatName] = useState('');
   const [newCatMature, setNewCatMature] = useState(false);
 
-  // Add / Edit entry state
+  // Add / Edit entry form view
+  const [cardFormOpen, setCardFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entryText, setEntryText] = useState('');
   const [entryType, setEntryType] = useState<PromptType>('question');
@@ -55,14 +64,22 @@ export function ContentManagerModal({
   const [entryNonAlcPen, setEntryNonAlcPen] = useState('');
 
   // Import/export feedback
-  const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [importMsg, setImportMsg] = useState<{ text: string; isError?: boolean } | null>(null);
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const countByCategory = useMemo(() => {
-    const map = new Map<string, number>();
+  const categoryNameById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories]
+  );
+
+  const countsByCategory = useMemo(() => {
+    const map = new Map<string, { total: number; enabled: number }>();
     for (const entry of entries) {
-      map.set(entry.categoryId, (map.get(entry.categoryId) ?? 0) + 1);
+      const curr = map.get(entry.categoryId) ?? { total: 0, enabled: 0 };
+      curr.total += 1;
+      if (entry.enabled) curr.enabled += 1;
+      map.set(entry.categoryId, curr);
     }
     return map;
   }, [entries]);
@@ -72,11 +89,17 @@ export function ContentManagerModal({
     return new Set(categories.filter((c) => c.isMature).map((c) => c.id));
   }, [categories, storage.ageVerified18Plus]);
 
+  const visibleEntriesCount = useMemo(
+    () => entries.filter((e) => !lockedMatureCatIds.has(e.categoryId)).length,
+    [entries, lockedMatureCatIds]
+  );
+
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((item) => {
       if (lockedMatureCatIds.has(item.categoryId)) return false;
       if (selectedCatId !== 'all' && item.categoryId !== selectedCatId) return false;
+      if (modeFilter !== 'all' && !item.modes.includes(modeFilter)) return false;
       if (statusFilter === 'enabled' && !item.enabled) return false;
       if (statusFilter === 'disabled' && item.enabled) return false;
       if (statusFilter === 'custom' && !item.isCustom) return false;
@@ -84,7 +107,34 @@ export function ContentManagerModal({
       if (q && !item.text.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [entries, lockedMatureCatIds, selectedCatId, statusFilter, typeFilter, search]);
+  }, [entries, lockedMatureCatIds, selectedCatId, modeFilter, statusFilter, typeFilter, search]);
+
+  const hasActiveFilters =
+    selectedCatId !== 'all' ||
+    modeFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    typeFilter !== 'all' ||
+    search.trim().length > 0;
+
+  const clearFilters = () => {
+    setSelectedCatId('all');
+    setModeFilter('all');
+    setStatusFilter('all');
+    setTypeFilter('all');
+    setSearch('');
+  };
+
+  const switchTab = (tab: ManagerTab) => {
+    setActiveTab(tab);
+    setConfirmDeleteKey(null);
+    if (tab !== 'cards') setCardFormOpen(false);
+  };
+
+  const handleClose = () => {
+    setConfirmDeleteKey(null);
+    setCardFormOpen(false);
+    onClose();
+  };
 
   const toggleCategory = (cat: Category) => {
     if (cat.isMature && !storage.ageVerified18Plus && !cat.enabled) {
@@ -111,6 +161,17 @@ export function ContentManagerModal({
         },
       });
     }
+  };
+
+  const viewCategoryCards = (cat: Category) => {
+    if (cat.isMature && !storage.ageVerified18Plus) {
+      onRequestAgeGate(cat.id);
+      return;
+    }
+    setSelectedCatId(cat.id);
+    setCardFormOpen(false);
+    setConfirmDeleteKey(null);
+    setActiveTab('cards');
   };
 
   const toggleEntry = (entry: PromptEntry) => {
@@ -161,8 +222,9 @@ export function ContentManagerModal({
       customCategories: storage.customCategories.filter((c) => c.id !== catId),
       customEntries: storage.customEntries.filter((e) => e.categoryId !== catId),
     });
+    setConfirmDeleteKey(null);
     if (selectedCatId === catId) setSelectedCatId('all');
-    if (entryCatId === catId) setEntryCatId('icebreakers');
+    if (entryCatId === catId) setEntryCatId(categories[0]?.id ?? 'icebreakers');
   };
 
   const toggleFormMode = (mode: DrinkingMode) => {
@@ -174,13 +236,33 @@ export function ContentManagerModal({
     });
   };
 
-  const resetEntryForm = () => {
+  const openNewCardForm = () => {
     setEditingId(null);
     setEntryText('');
-    setEntryType('question');
-    setEntryModes(['punishment']);
+    setEntryType(typeFilter !== 'all' ? typeFilter : 'question');
+    setEntryCatId(selectedCatId !== 'all' ? selectedCatId : categories[0]?.id ?? 'icebreakers');
+    setEntryModes(modeFilter !== 'all' ? [modeFilter] : ['punishment']);
     setEntryDrinkPen('');
     setEntryNonAlcPen('');
+    setConfirmDeleteKey(null);
+    setCardFormOpen(true);
+  };
+
+  const startEditEntry = (entry: PromptEntry) => {
+    setEditingId(entry.id);
+    setEntryText(entry.text);
+    setEntryType(entry.type);
+    setEntryCatId(entry.categoryId);
+    setEntryModes(entry.modes);
+    setEntryDrinkPen(entry.drinkingPenalty ?? '');
+    setEntryNonAlcPen(entry.nonAlcoholicPenalty ?? '');
+    setConfirmDeleteKey(null);
+    setCardFormOpen(true);
+  };
+
+  const closeCardForm = () => {
+    setEditingId(null);
+    setCardFormOpen(false);
   };
 
   const saveCustomEntry = () => {
@@ -223,17 +305,7 @@ export function ContentManagerModal({
         customEntries: [nextEntry, ...storage.customEntries],
       });
     }
-    resetEntryForm();
-  };
-
-  const startEditEntry = (entry: PromptEntry) => {
-    setEditingId(entry.id);
-    setEntryText(entry.text);
-    setEntryType(entry.type);
-    setEntryCatId(entry.categoryId);
-    setEntryModes(entry.modes);
-    setEntryDrinkPen(entry.drinkingPenalty ?? '');
-    setEntryNonAlcPen(entry.nonAlcoholicPenalty ?? '');
+    closeCardForm();
   };
 
   const deleteCustomEntry = (entryId: string) => {
@@ -241,7 +313,8 @@ export function ContentManagerModal({
       ...storage,
       customEntries: storage.customEntries.filter((e) => e.id !== entryId),
     });
-    if (editingId === entryId) resetEntryForm();
+    setConfirmDeleteKey(null);
+    if (editingId === entryId) closeCardForm();
   };
 
   const handleExport = () => {
@@ -249,7 +322,7 @@ export function ContentManagerModal({
       type: 'application/json',
     });
     downloadBlob(blob, `partyfun-drinking-backup-${new Date().toISOString().slice(0, 10)}.json`);
-    setImportMsg('Backup downloaded.');
+    setImportMsg({ text: 'Backup downloaded.' });
   };
 
   const handleImportFile = async (file: File | undefined) => {
@@ -257,16 +330,17 @@ export function ContentManagerModal({
     const text = await file.text();
     const parsed = parseImportedBackup(text);
     if (!parsed.ok) {
-      setImportMsg(`Error: ${parsed.error}`);
+      setImportMsg({ text: `Error: ${parsed.error}`, isError: true });
       return;
     }
     const merged = mergeImportedBackup(storage, parsed.data, importMode);
     onUpdateStorage(merged);
-    setImportMsg(
-      importMode === 'merge'
-        ? 'Imported and merged with your cards.'
-        : 'Backup restored.'
-    );
+    setImportMsg({
+      text:
+        importMode === 'merge'
+          ? 'Imported and merged with your cards.'
+          : 'Backup restored.',
+    });
   };
 
   const toggleAgeLockOff = () => {
@@ -286,369 +360,684 @@ export function ContentManagerModal({
         c.isMature ? { ...c, enabled: false } : c
       ),
     });
+    if (selectedCatId !== 'all') {
+      const sel = categories.find((c) => c.id === selectedCatId);
+      if (sel?.isMature) setSelectedCatId('all');
+    }
   };
+
+  const atCustomEntryLimit = !editingId && storage.customEntries.length >= MAX_CUSTOM_ENTRIES;
+  const atCustomCatLimit = storage.customCategories.length >= MAX_CUSTOM_CATEGORIES;
 
   return (
     <PixelModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       title="Manage cards"
       maxWidthClass="max-w-3xl"
     >
-      <div className="space-y-6">
-        {/* CATEGORIES SECTION */}
-        <section>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 className="font-display text-[11px] text-[var(--accent-primary)]">
-                Categories
-              </h3>
+      <div className="space-y-5">
+        {/* TAB BAR */}
+        <div
+          className="flex flex-wrap gap-2 pb-3 border-b-4 border-[var(--pixel-gray-dark)]"
+          role="tablist"
+          aria-label="Card manager sections"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'categories'}
+            onClick={() => switchTab('categories')}
+            className={`pixel-btn pixel-btn--sm ${
+              activeTab === 'categories' ? 'pixel-btn--warning' : 'pixel-btn--ghost'
+            }`}
+          >
+            Categories ({categories.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'cards'}
+            onClick={() => switchTab('cards')}
+            className={`pixel-btn pixel-btn--sm ${
+              activeTab === 'cards' ? 'pixel-btn--warning' : 'pixel-btn--ghost'
+            }`}
+          >
+            Cards ({visibleEntriesCount})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'backup'}
+            onClick={() => switchTab('backup')}
+            className={`pixel-btn pixel-btn--sm ${
+              activeTab === 'backup' ? 'pixel-btn--warning' : 'pixel-btn--ghost'
+            }`}
+          >
+            Backup
+          </button>
+        </div>
+
+        {/* CATEGORIES TAB */}
+        {activeTab === 'categories' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="font-body text-lg text-[var(--text-secondary)]">
-                Turn categories on or off, or click a name to filter.
+                Toggle decks for your game, or open a deck to browse its cards.
               </p>
-            </div>
-            {storage.ageVerified18Plus && (
-              <button
-                type="button"
-                onClick={toggleAgeLockOff}
-                className="pixel-btn pixel-btn--danger pixel-btn--sm"
-              >
-                Lock 18+
-              </button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap gap-2 mb-3">
-            <button
-              type="button"
-              onClick={() => setSelectedCatId('all')}
-              className={`pixel-badge cursor-pointer ${
-                selectedCatId === 'all'
-                  ? 'bg-[var(--pixel-cyan)] text-[var(--pixel-black)]'
-                  : 'bg-[var(--bg-secondary)] text-[var(--pixel-white)]'
-              }`}
-            >
-              ALL ({entries.length})
-            </button>
-
-            {categories.map((cat) => {
-              const locked = cat.isMature && !storage.ageVerified18Plus;
-              const isSelected = selectedCatId === cat.id;
-              return (
-                <div
-                  key={cat.id}
-                  className={`inline-flex items-center gap-1 border-2 px-2 py-1 ${
-                    isSelected
-                      ? 'border-[var(--pixel-yellow)] bg-[var(--pixel-navy)]'
-                      : 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]'
-                  }`}
+              {storage.ageVerified18Plus && (
+                <button
+                  type="button"
+                  onClick={toggleAgeLockOff}
+                  className="pixel-btn pixel-btn--danger pixel-btn--sm"
                 >
-                  <button
-                    type="button"
-                    onClick={() => toggleCategory(cat)}
-                    className={`font-display text-[10px] px-1.5 py-0.5 cursor-pointer ${
+                  Lock 18+
+                </button>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              {categories.map((cat) => {
+                const locked = cat.isMature && !storage.ageVerified18Plus;
+                const counts = countsByCategory.get(cat.id) ?? { total: 0, enabled: 0 };
+                const delKey = `cat:${cat.id}`;
+                const confirming = confirmDeleteKey === delKey;
+
+                return (
+                  <div
+                    key={cat.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 p-3 border-2 ${
                       cat.enabled && !locked
-                        ? 'bg-[var(--pixel-green)] text-[var(--pixel-white)]'
-                        : 'bg-[var(--pixel-gray-dark)] text-[var(--pixel-gray-light)]'
+                        ? 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]'
+                        : 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]/60'
                     }`}
-                    title={locked ? '18+ verification required' : 'Toggle category'}
                   >
-                    {locked ? '18+' : cat.enabled ? 'ON' : 'OFF'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCatId(cat.id)}
-                    className="font-body text-lg px-1 cursor-pointer text-[var(--pixel-white)]"
-                  >
-                    {cat.name} ({countByCategory.get(cat.id) ?? 0})
-                  </button>
-                  {cat.isCustom && (
-                    <button
-                      type="button"
-                      onClick={() => deleteCustomCategory(cat.id)}
-                      className="font-display text-[10px] text-[var(--pixel-red)] px-1 cursor-pointer"
-                      aria-label={`Delete category ${cat.name}`}
-                    >
-                      X
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(cat)}
+                        className={`pixel-btn pixel-btn--sm shrink-0 ${
+                          locked
+                            ? 'pixel-btn--danger'
+                            : cat.enabled
+                              ? 'pixel-btn--primary'
+                              : 'pixel-btn--ghost'
+                        }`}
+                        title={locked ? '18+ verification required' : 'Toggle category'}
+                      >
+                        {locked ? '18+' : cat.enabled ? 'ON' : 'OFF'}
+                      </button>
 
-          {/* Quick add category */}
-          <div className="flex flex-wrap items-center gap-2 bg-[var(--bg-secondary)] p-3 border-2 border-[var(--pixel-gray-dark)]">
-            <input
-              type="text"
-              value={newCatName}
-              onChange={(e) => setNewCatName(e.target.value)}
-              placeholder="New category name"
-              maxLength={40}
-              className="pixel-input flex-1 min-w-[180px]"
-            />
-            <label className="flex items-center gap-2 font-body text-lg cursor-pointer px-2">
-              <input
-                type="checkbox"
-                checked={newCatMature}
-                onChange={(e) => setNewCatMature(e.target.checked)}
-              />
-              18+ only
-            </label>
-            <button
-              type="button"
-              onClick={addCategory}
-              disabled={!newCatName.trim()}
-              className="pixel-btn pixel-btn--primary pixel-btn--sm"
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-body text-2xl text-[var(--pixel-white)] truncate">
+                            {cat.name}
+                          </span>
+                          {cat.isMature && (
+                            <span className="pixel-badge bg-[var(--pixel-red)] text-[var(--pixel-white)]">
+                              18+
+                            </span>
+                          )}
+                          {cat.isCustom && (
+                            <span className="pixel-badge bg-[var(--pixel-yellow)] text-[var(--pixel-black)]">
+                              CUSTOM
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-body text-base text-[var(--text-secondary)]">
+                          {counts.total === 0
+                            ? 'No cards yet'
+                            : counts.enabled === counts.total
+                              ? `${counts.total} ${counts.total === 1 ? 'card' : 'cards'}`
+                              : `${counts.enabled} of ${counts.total} active`}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {!confirming && (
+                        <button
+                          type="button"
+                          onClick={() => viewCategoryCards(cat)}
+                          className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+                        >
+                          {locked ? 'Unlock' : 'View cards'}
+                        </button>
+                      )}
+
+                      {cat.isCustom &&
+                        (confirming ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => deleteCustomCategory(cat.id)}
+                              className="pixel-btn pixel-btn--danger pixel-btn--sm"
+                            >
+                              Confirm?
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteKey(null)}
+                              className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+                            >
+                              Cancel
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteKey(delKey)}
+                            className="pixel-btn pixel-btn--danger pixel-btn--sm"
+                            aria-label={`Delete category ${cat.name}`}
+                          >
+                            DEL
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Add custom category */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                addCategory();
+              }}
+              className="bg-[var(--bg-secondary)] p-3 border-2 border-[var(--pixel-gray-dark)] space-y-2"
             >
-              Add category
-            </button>
+              <h3 className="font-display text-[10px] text-[var(--accent-primary)]">
+                Add custom category
+              </h3>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="New category name"
+                  maxLength={40}
+                  className="pixel-input flex-1 min-w-[180px]"
+                  disabled={atCustomCatLimit}
+                />
+                <label className="flex items-center gap-2 font-body text-lg cursor-pointer px-2">
+                  <input
+                    type="checkbox"
+                    checked={newCatMature}
+                    onChange={(e) => setNewCatMature(e.target.checked)}
+                    disabled={atCustomCatLimit}
+                  />
+                  18+ only
+                </label>
+                <button
+                  type="submit"
+                  disabled={!newCatName.trim() || atCustomCatLimit}
+                  className="pixel-btn pixel-btn--primary pixel-btn--sm"
+                >
+                  Add
+                </button>
+              </div>
+              {atCustomCatLimit && (
+                <p className="font-body text-base text-[var(--pixel-orange)]">
+                  Custom category limit ({MAX_CUSTOM_CATEGORIES}) reached.
+                </p>
+              )}
+            </form>
           </div>
-        </section>
+        )}
 
-        {/* ADD / EDIT CUSTOM ENTRY */}
-        <section className="bg-[var(--bg-secondary)] p-4 border-4 border-[var(--pixel-gray-dark)] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-display text-[11px] text-[var(--pixel-yellow)]">
-              {editingId ? 'Edit card' : 'Add a custom card'}
-            </h3>
-            {editingId && (
+        {/* CARDS TAB — FORM VIEW */}
+        {activeTab === 'cards' && cardFormOpen && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              saveCustomEntry();
+            }}
+            className="bg-[var(--bg-secondary)] p-4 border-4 border-[var(--pixel-gray-dark)] space-y-4"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b-2 border-[var(--pixel-gray-dark)]">
               <button
                 type="button"
-                onClick={resetEntryForm}
+                onClick={closeCardForm}
+                className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+              >
+                &lt; Back to cards
+              </button>
+              <h3 className="font-display text-[11px] text-[var(--pixel-yellow)]">
+                {editingId ? 'Edit custom card' : 'New custom card'}
+              </h3>
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="card-prompt-text"
+                className="block font-display text-[10px] text-[var(--text-secondary)]"
+              >
+                Prompt
+              </label>
+              <textarea
+                id="card-prompt-text"
+                value={entryText}
+                onChange={(e) => setEntryText(e.target.value)}
+                placeholder="Write your prompt..."
+                maxLength={280}
+                rows={3}
+                className="pixel-input"
+                autoFocus
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="card-type"
+                  className="block font-display text-[10px] text-[var(--text-secondary)]"
+                >
+                  Type
+                </label>
+                <select
+                  id="card-type"
+                  value={entryType}
+                  onChange={(e) => setEntryType(e.target.value as PromptType)}
+                  className="pixel-input"
+                >
+                  <option value="question">Question</option>
+                  <option value="dare">Dare</option>
+                  <option value="instruction">Instruction</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="card-category"
+                  className="block font-display text-[10px] text-[var(--text-secondary)]"
+                >
+                  Category
+                </label>
+                <select
+                  id="card-category"
+                  value={entryCatId}
+                  onChange={(e) => setEntryCatId(e.target.value)}
+                  className="pixel-input"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                      {c.isMature ? ' (18+)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <span className="block font-display text-[10px] text-[var(--text-secondary)]">
+                Game modes
+              </span>
+              <div className="flex flex-wrap items-center gap-4 font-body text-xl pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={entryModes.includes('punishment')}
+                    onChange={() => toggleFormMode('punishment')}
+                  />
+                  Punishment
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={entryModes.includes('relation')}
+                    onChange={() => toggleFormMode('relation')}
+                  />
+                  Relation
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label
+                  htmlFor="card-drink-pen"
+                  className="block font-display text-[10px] text-[var(--text-secondary)]"
+                >
+                  Drink penalty (optional)
+                </label>
+                <input
+                  id="card-drink-pen"
+                  type="text"
+                  value={entryDrinkPen}
+                  onChange={(e) => setEntryDrinkPen(e.target.value)}
+                  placeholder="e.g. Take 2 sips"
+                  maxLength={120}
+                  className="pixel-input"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="card-nonalc-pen"
+                  className="block font-display text-[10px] text-[var(--text-secondary)]"
+                >
+                  Non-alcoholic penalty (optional)
+                </label>
+                <input
+                  id="card-nonalc-pen"
+                  type="text"
+                  value={entryNonAlcPen}
+                  onChange={(e) => setEntryNonAlcPen(e.target.value)}
+                  placeholder="e.g. Do 5 jumping jacks"
+                  maxLength={120}
+                  className="pixel-input"
+                />
+              </div>
+            </div>
+
+            {atCustomEntryLimit && (
+              <p className="font-body text-lg text-[var(--pixel-orange)]">
+                Custom card limit ({MAX_CUSTOM_ENTRIES}) reached. Delete a custom card to add
+                another.
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={closeCardForm}
                 className="pixel-btn pixel-btn--ghost pixel-btn--sm"
               >
                 Cancel
               </button>
-            )}
-          </div>
+              <button
+                type="submit"
+                disabled={!entryText.trim() || atCustomEntryLimit}
+                className="pixel-btn pixel-btn--primary pixel-btn--sm"
+              >
+                {editingId ? 'Save changes' : 'Add card'}
+              </button>
+            </div>
+          </form>
+        )}
 
-          <textarea
-            value={entryText}
-            onChange={(e) => setEntryText(e.target.value)}
-            placeholder="Write your prompt..."
-            maxLength={280}
-            rows={2}
-            className="pixel-input"
-          />
+        {/* CARDS TAB — LIST VIEW */}
+        {activeTab === 'cards' && !cardFormOpen && (
+          <div className="space-y-4">
+            {/* Header + New card CTA */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-body text-lg text-[var(--text-secondary)]">
+                  Showing {filteredEntries.length} of {visibleEntriesCount} cards
+                </span>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+                  >
+                    Clear filters
+                  </button>
+                )}
+              </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <select
-              value={entryType}
-              onChange={(e) => setEntryType(e.target.value as PromptType)}
-              className="pixel-input"
-              aria-label="Prompt type"
-            >
-              <option value="question">Question</option>
-              <option value="dare">Dare</option>
-              <option value="instruction">Instruction</option>
-            </select>
-
-            <select
-              value={entryCatId}
-              onChange={(e) => setEntryCatId(e.target.value)}
-              className="pixel-input"
-              aria-label="Category"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={entryDrinkPen}
-              onChange={(e) => setEntryDrinkPen(e.target.value)}
-              placeholder="Drink penalty (optional, e.g. Take 2 sips)"
-              maxLength={120}
-              className="pixel-input"
-            />
-            <input
-              type="text"
-              value={entryNonAlcPen}
-              onChange={(e) => setEntryNonAlcPen(e.target.value)}
-              placeholder="Non-alcoholic penalty (optional)"
-              maxLength={120}
-              className="pixel-input"
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-4 font-body text-lg">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={entryModes.includes('punishment')}
-                  onChange={() => toggleFormMode('punishment')}
-                />
-                Punishment
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={entryModes.includes('relation')}
-                  onChange={() => toggleFormMode('relation')}
-                />
-                Relation
-              </label>
+              <button
+                type="button"
+                onClick={openNewCardForm}
+                disabled={storage.customEntries.length >= MAX_CUSTOM_ENTRIES}
+                className="pixel-btn pixel-btn--primary pixel-btn--sm"
+              >
+                + New card
+              </button>
             </div>
 
-            <button
-              type="button"
-              onClick={saveCustomEntry}
-              disabled={!entryText.trim()}
-              className="pixel-btn pixel-btn--primary pixel-btn--sm"
-            >
-              {editingId ? 'Save changes' : 'Add card'}
-            </button>
-          </div>
-        </section>
+            {/* Search & Filters */}
+            <div className="bg-[var(--bg-secondary)] p-3 border-2 border-[var(--pixel-gray-dark)] space-y-2">
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search cards..."
+                className="pixel-input"
+                aria-label="Search cards"
+              />
 
-        {/* FILTER & LIST ENTRIES */}
-        <section className="space-y-3">
-          <div className="flex flex-wrap gap-2 items-center">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search cards..."
-              className="pixel-input flex-1 min-w-[160px]"
-            />
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="pixel-input w-auto"
-              aria-label="Status filter"
-            >
-              <option value="all">All cards</option>
-              <option value="enabled">Active</option>
-              <option value="disabled">Hidden</option>
-              <option value="custom">Custom</option>
-            </select>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value as PromptType | 'all')}
-              className="pixel-input w-auto"
-              aria-label="Type filter"
-            >
-              <option value="all">All types</option>
-              <option value="question">Questions</option>
-              <option value="dare">Dares</option>
-              <option value="instruction">Instructions</option>
-            </select>
-          </div>
-
-          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
-            {filteredEntries.length === 0 ? (
-              <p className="text-center font-body text-xl text-[var(--pixel-gray-light)] py-6">
-                No cards match your search.
-              </p>
-            ) : (
-              filteredEntries.map((item) => (
-                <div
-                  key={item.id}
-                  className={`flex items-start justify-between gap-3 p-3 border-2 ${
-                    item.enabled
-                      ? 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]'
-                      : 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]/50 opacity-60'
-                  }`}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <select
+                  value={selectedCatId}
+                  onChange={(e) => setSelectedCatId(e.target.value)}
+                  className="pixel-input text-base py-1"
+                  aria-label="Category filter"
                 >
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap gap-1.5 mb-1">
-                      <span className="pixel-badge bg-[var(--pixel-purple)] text-[var(--pixel-white)]">
-                        {item.type}
-                      </span>
-                      {item.isCustom && (
-                        <span className="pixel-badge bg-[var(--pixel-yellow)] text-[var(--pixel-black)]">
-                          CUSTOM
-                        </span>
-                      )}
-                    </div>
-                    <p className="font-body text-xl text-[var(--pixel-white)] break-words">
-                      {item.text}
-                    </p>
-                  </div>
+                  <option value="all">All categories</option>
+                  {categories
+                    .filter((c) => !lockedMatureCatIds.has(c.id))
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                </select>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                <select
+                  value={modeFilter}
+                  onChange={(e) => setModeFilter(e.target.value as DrinkingMode | 'all')}
+                  className="pixel-input text-base py-1"
+                  aria-label="Mode filter"
+                >
+                  <option value="all">All modes</option>
+                  <option value="punishment">Punishment</option>
+                  <option value="relation">Relation</option>
+                </select>
+
+                <select
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value as PromptType | 'all')}
+                  className="pixel-input text-base py-1"
+                  aria-label="Type filter"
+                >
+                  <option value="all">All types</option>
+                  <option value="question">Questions</option>
+                  <option value="dare">Dares</option>
+                  <option value="instruction">Instructions</option>
+                </select>
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                  className="pixel-input text-base py-1"
+                  aria-label="Status filter"
+                >
+                  <option value="all">All status</option>
+                  <option value="enabled">Active</option>
+                  <option value="disabled">Hidden</option>
+                  <option value="custom">Custom</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Card rows */}
+            <div className="space-y-2">
+              {filteredEntries.length === 0 ? (
+                <div className="text-center py-8 space-y-3 border-2 border-dashed border-[var(--pixel-gray-dark)]">
+                  <p className="font-body text-xl text-[var(--pixel-gray-light)]">
+                    No cards match your filters.
+                  </p>
+                  {hasActiveFilters && (
                     <button
                       type="button"
-                      onClick={() => toggleEntry(item)}
-                      className={`pixel-btn pixel-btn--sm ${
-                        item.enabled ? 'pixel-btn--primary' : 'pixel-btn--ghost'
+                      onClick={clearFilters}
+                      className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+                    >
+                      Reset filters
+                    </button>
+                  )}
+                </div>
+              ) : (
+                filteredEntries.map((item) => {
+                  const delKey = `entry:${item.id}`;
+                  const confirming = confirmDeleteKey === delKey;
+                  const catName = categoryNameById.get(item.categoryId) ?? 'Custom';
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`flex flex-wrap sm:flex-nowrap items-start justify-between gap-3 p-3 border-2 ${
+                        item.enabled
+                          ? 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]'
+                          : 'border-[var(--pixel-gray-dark)] bg-[var(--pixel-black)]/50 opacity-65'
                       }`}
                     >
-                      {item.enabled ? 'ON' : 'OFF'}
-                    </button>
-                    {item.isCustom && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => startEditEntry(item)}
-                          className="pixel-btn pixel-btn--warning pixel-btn--sm"
-                        >
-                          EDIT
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => deleteCustomEntry(item.id)}
-                          className="pixel-btn pixel-btn--danger pixel-btn--sm"
-                        >
-                          DEL
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))
+                      <div className="flex-1 min-w-0">
+                        <div className="flex flex-wrap gap-1.5 mb-1.5">
+                          <span className="pixel-badge bg-[var(--pixel-navy)] text-[var(--pixel-white)]">
+                            {catName}
+                          </span>
+                          <span className="pixel-badge bg-[var(--pixel-purple)] text-[var(--pixel-white)]">
+                            {item.type}
+                          </span>
+                          {item.modes.map((m) => (
+                            <span
+                              key={m}
+                              className="pixel-badge bg-[var(--pixel-blue)] text-[var(--pixel-white)]"
+                            >
+                              {m}
+                            </span>
+                          ))}
+                          {item.isCustom && (
+                            <span className="pixel-badge bg-[var(--pixel-yellow)] text-[var(--pixel-black)]">
+                              CUSTOM
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-body text-xl text-[var(--pixel-white)] break-words">
+                          {item.text}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {!confirming && (
+                          <button
+                            type="button"
+                            onClick={() => toggleEntry(item)}
+                            className={`pixel-btn pixel-btn--sm ${
+                              item.enabled ? 'pixel-btn--primary' : 'pixel-btn--ghost'
+                            }`}
+                          >
+                            {item.enabled ? 'ON' : 'OFF'}
+                          </button>
+                        )}
+                        {item.isCustom &&
+                          (confirming ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => deleteCustomEntry(item.id)}
+                                className="pixel-btn pixel-btn--danger pixel-btn--sm"
+                              >
+                                Confirm?
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(null)}
+                                className="pixel-btn pixel-btn--ghost pixel-btn--sm"
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => startEditEntry(item)}
+                                className="pixel-btn pixel-btn--warning pixel-btn--sm"
+                              >
+                                EDIT
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteKey(delKey)}
+                                className="pixel-btn pixel-btn--danger pixel-btn--sm"
+                              >
+                                DEL
+                              </button>
+                            </>
+                          ))}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* BACKUP TAB */}
+        {activeTab === 'backup' && (
+          <div className="space-y-4">
+            <section className="bg-[var(--bg-secondary)] p-4 border-2 border-[var(--pixel-gray-dark)] space-y-3">
+              <h3 className="font-display text-[11px] text-[var(--accent-primary)]">
+                Export backup
+              </h3>
+              <p className="font-body text-lg text-[var(--text-secondary)]">
+                Download a JSON file containing your custom categories, custom cards, and deck
+                settings.
+              </p>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="pixel-btn pixel-btn--primary pixel-btn--sm"
+              >
+                Export backup
+              </button>
+            </section>
+
+            <section className="bg-[var(--bg-secondary)] p-4 border-2 border-[var(--pixel-gray-dark)] space-y-3">
+              <h3 className="font-display text-[11px] text-[var(--pixel-yellow)]">
+                Import backup
+              </h3>
+              <p className="font-body text-lg text-[var(--text-secondary)]">
+                Restore a saved JSON backup by merging it with your current cards or replacing
+                them completely.
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={importMode}
+                  onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
+                  className="pixel-input w-auto text-base py-1"
+                  aria-label="Import mode"
+                >
+                  <option value="merge">Merge with existing</option>
+                  <option value="replace">Replace existing</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="pixel-btn pixel-btn--sm"
+                >
+                  Choose JSON file
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImportFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </div>
+            </section>
+
+            {importMsg && (
+              <p
+                className={`font-body text-xl ${
+                  importMsg.isError ? 'text-[var(--pixel-red)]' : 'text-[var(--pixel-lime)]'
+                }`}
+              >
+                {importMsg.text}
+              </p>
             )}
           </div>
-        </section>
-
-        {/* BACKUP EXPORT / IMPORT */}
-        <section className="pt-4 border-t-4 border-[var(--pixel-gray-dark)] flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleExport}
-              className="pixel-btn pixel-btn--ghost pixel-btn--sm"
-            >
-              Export backup
-            </button>
-            <select
-              value={importMode}
-              onChange={(e) => setImportMode(e.target.value as 'merge' | 'replace')}
-              className="pixel-input w-auto text-base py-1"
-              aria-label="Import mode"
-            >
-              <option value="merge">Merge with existing</option>
-              <option value="replace">Replace existing</option>
-            </select>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="pixel-btn pixel-btn--sm"
-            >
-              Import backup
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json"
-              className="hidden"
-              onChange={(e) => {
-                void handleImportFile(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-          </div>
-          {importMsg && (
-            <span className="font-body text-lg text-[var(--pixel-lime)]">{importMsg}</span>
-          )}
-        </section>
+        )}
       </div>
     </PixelModal>
   );
