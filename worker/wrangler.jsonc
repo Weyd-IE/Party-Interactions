@@ -1,0 +1,29 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "party-fun-scavenger",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-04-01",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SCAVENGER_ROOM",
+        "class_name": "ScavengerRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ScavengerRoom"]
+    }
+  ],
+  "vars": {
+    "ALLOWED_ORIGIN": "https://party-fun-mu.vercel.app,http://localhost:5173"
+  }
+}

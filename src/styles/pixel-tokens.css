@@ -1,0 +1,343 @@
+@import "tailwindcss";
+
+/* ================================================================
+   PARTY-FUN // 8-BIT PIXEL QUEST DESIGN SYSTEM
+   ================================================================ */
+
+:root {
+  /* NES-INSPIRED PALETTE */
+  --pixel-black: #0f0f0f;
+  --pixel-dark: #1a1a2e;
+  --pixel-navy: #16213e;
+  --pixel-blue: #0077c0;
+  --pixel-cyan: #00d4ff;
+  --pixel-green: #00a854;
+  --pixel-lime: #7cfc00;
+  --pixel-yellow: #fcbf00;
+  --pixel-orange: #ff7700;
+  --pixel-red: #e4002b;
+  --pixel-pink: #ff6b9d;
+  --pixel-magenta: #c800c8;
+  --pixel-purple: #6b2d9e;
+  --pixel-white: #fcfcfc;
+  --pixel-gray-light: #bcbcbc;
+  --pixel-gray: #7c7c7c;
+  --pixel-gray-dark: #3c3c3c;
+
+  /* SEMANTIC TOKENS (Hub defaults; overridden per-game via data-theme) */
+  --bg-surface: #0d0d1a;
+  --bg-primary: var(--pixel-dark);
+  --bg-secondary: var(--pixel-navy);
+  --text-primary: var(--pixel-white);
+  --text-secondary: var(--pixel-gray-light);
+  --text-muted: var(--pixel-gray);
+  --accent-primary: var(--pixel-cyan);
+  --accent-secondary: var(--pixel-yellow);
+  --accent-success: var(--pixel-lime);
+  --accent-warning: var(--pixel-orange);
+  --accent-danger: var(--pixel-red);
+
+  /* TYPOGRAPHY */
+  --font-display: 'Press Start 2P', monospace;
+  --font-body: 'VT323', monospace;
+
+  /* TRANSITIONS */
+  --transition-fast: 0.1s;
+  --scanline-opacity: 0.04;
+}
+
+/* Warm tavern / arcade-bar palette for Drinking Game */
+[data-theme="drinking"] {
+  --bg-surface: #130b1c;
+  --bg-primary: #1f1230;
+  --bg-secondary: #2b1840;
+  --accent-primary: var(--pixel-pink);
+  --accent-secondary: var(--pixel-orange);
+}
+
+/* Bright quest palette for Scavenger Hunt */
+[data-theme="scavenger"] {
+  --bg-surface: #0b1622;
+  --bg-primary: #132538;
+  --bg-secondary: #1b344d;
+  --accent-primary: var(--pixel-cyan);
+  --accent-secondary: var(--pixel-lime);
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: auto;
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: 1.35rem;
+  line-height: 1.35;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  min-height: 100vh;
+  overflow-x: hidden;
+  -webkit-font-smoothing: none;
+}
+
+/* Subtle CRT scanline overlay */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(0, 0, 0, var(--scanline-opacity)) 0px,
+    rgba(0, 0, 0, var(--scanline-opacity)) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-body {
+  font-family: var(--font-body);
+}
+
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.photo-crisp {
+  image-rendering: auto;
+}
+
+/* --- ANIMATIONS -------------------------------------------------- */
+@keyframes pixel-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.pixel-blink {
+  animation: pixel-blink 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-blink {
+    animation: none;
+  }
+  body::before {
+    display: none;
+  }
+}
+
+/* --- PIXEL FRAMES & CARDS ---------------------------------------- */
+.pixel-panel {
+  background: var(--bg-primary);
+  border: 4px solid var(--pixel-gray-dark);
+  box-shadow:
+    inset 0 0 0 4px var(--pixel-gray),
+    8px 8px 0 0 var(--pixel-black);
+}
+
+.pixel-card {
+  background: var(--bg-secondary);
+  border: 4px solid var(--pixel-gray-dark);
+  box-shadow:
+    inset 0 0 0 4px var(--pixel-gray),
+    8px 8px 0 0 var(--pixel-black);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.pixel-card-interactive:hover {
+  transform: translate(-4px, -4px);
+  box-shadow:
+    inset 0 0 0 4px var(--accent-primary),
+    12px 12px 0 0 var(--pixel-black);
+}
+
+.pixel-card-interactive:active {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset 0 0 0 4px var(--pixel-gray),
+    4px 4px 0 0 var(--pixel-black);
+}
+
+/* --- RPG DIALOG PROMPT BOX --------------------------------------- */
+.pixel-dialog-box {
+  background: var(--pixel-white);
+  color: var(--pixel-black);
+  border: 4px solid var(--pixel-black);
+  box-shadow:
+    inset -4px -4px 0 0 var(--pixel-gray-light),
+    inset 4px 4px 0 0 var(--pixel-white),
+    8px 8px 0 0 var(--pixel-black);
+}
+
+/* --- 3D ARCADE BUTTONS ------------------------------------------- */
+.pixel-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  padding: 12px 18px;
+  cursor: pointer;
+  border: none;
+  color: var(--pixel-white);
+  background: var(--pixel-blue);
+  box-shadow:
+    inset -4px -4px 0 0 #004c7a,
+    inset 4px 4px 0 0 #33a3e8,
+    0 4px 0 0 #00314f,
+    0 8px 0 0 var(--pixel-black);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
+  user-select: none;
+}
+
+.pixel-btn:hover:not(:disabled) {
+  background: #148bd6;
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset -4px -4px 0 0 #33a3e8,
+    inset 4px 4px 0 0 #004c7a,
+    0 0 0 0 #00314f,
+    0 4px 0 0 var(--pixel-black);
+}
+
+.pixel-btn:disabled {
+  background: var(--pixel-gray);
+  color: var(--pixel-gray-dark);
+  cursor: not-allowed;
+  box-shadow:
+    inset -4px -4px 0 0 var(--pixel-gray-dark),
+    inset 4px 4px 0 0 var(--pixel-gray-light),
+    0 4px 0 0 #2a2a2a,
+    0 8px 0 0 var(--pixel-black);
+}
+
+.pixel-btn--primary {
+  background: var(--pixel-green);
+  box-shadow:
+    inset -4px -4px 0 0 #006633,
+    inset 4px 4px 0 0 #00cc66,
+    0 4px 0 0 #003318,
+    0 8px 0 0 var(--pixel-black);
+}
+.pixel-btn--primary:hover:not(:disabled) { background: #00bb55; }
+.pixel-btn--primary:active:not(:disabled) {
+  box-shadow:
+    inset -4px -4px 0 0 #00cc66,
+    inset 4px 4px 0 0 #006633,
+    0 4px 0 0 var(--pixel-black);
+}
+
+.pixel-btn--danger {
+  background: var(--pixel-red);
+  box-shadow:
+    inset -4px -4px 0 0 #990020,
+    inset 4px 4px 0 0 #ff4060,
+    0 4px 0 0 #600015,
+    0 8px 0 0 var(--pixel-black);
+}
+.pixel-btn--danger:hover:not(:disabled) { background: #ff2040; }
+.pixel-btn--danger:active:not(:disabled) {
+  box-shadow:
+    inset -4px -4px 0 0 #ff4060,
+    inset 4px 4px 0 0 #990020,
+    0 4px 0 0 var(--pixel-black);
+}
+
+.pixel-btn--warning {
+  background: var(--pixel-yellow);
+  color: var(--pixel-black);
+  box-shadow:
+    inset -4px -4px 0 0 #b38800,
+    inset 4px 4px 0 0 #ffe44d,
+    0 4px 0 0 #665000,
+    0 8px 0 0 var(--pixel-black);
+}
+.pixel-btn--warning:hover:not(:disabled) { background: #ffc700; }
+.pixel-btn--warning:active:not(:disabled) {
+  box-shadow:
+    inset -4px -4px 0 0 #ffe44d,
+    inset 4px 4px 0 0 #b38800,
+    0 4px 0 0 var(--pixel-black);
+}
+
+.pixel-btn--purple {
+  background: var(--pixel-purple);
+  box-shadow:
+    inset -4px -4px 0 0 #421863,
+    inset 4px 4px 0 0 #9a4fd4,
+    0 4px 0 0 #280d3d,
+    0 8px 0 0 var(--pixel-black);
+}
+.pixel-btn--purple:hover:not(:disabled) { background: #7f38b8; }
+.pixel-btn--purple:active:not(:disabled) {
+  box-shadow:
+    inset -4px -4px 0 0 #9a4fd4,
+    inset 4px 4px 0 0 #421863,
+    0 4px 0 0 var(--pixel-black);
+}
+
+.pixel-btn--ghost {
+  background: var(--bg-secondary);
+  color: var(--pixel-white);
+  box-shadow:
+    inset -4px -4px 0 0 var(--pixel-black),
+    inset 4px 4px 0 0 var(--pixel-gray-dark),
+    0 4px 0 0 #0a0a0a,
+    0 8px 0 0 var(--pixel-black);
+}
+.pixel-btn--ghost:hover:not(:disabled) { background: #262f52; }
+
+.pixel-btn--sm {
+  font-size: 0.625rem;
+  padding: 8px 12px;
+}
+
+/* --- RETRO INPUTS ------------------------------------------------ */
+.pixel-input {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 1.35rem;
+  padding: 8px 12px;
+  background: var(--pixel-black);
+  color: var(--pixel-lime);
+  border: 4px solid var(--pixel-gray-dark);
+  box-shadow:
+    inset 4px 4px 0 0 #000,
+    inset -4px -4px 0 0 var(--pixel-gray);
+  caret-color: var(--pixel-lime);
+}
+
+.pixel-input:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+}
+
+.pixel-input::placeholder {
+  color: var(--pixel-gray);
+}
+
+/* --- BADGES ------------------------------------------------------ */
+.pixel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-display);
+  font-size: 0.625rem;
+  padding: 4px 8px;
+  border: 2px solid var(--pixel-black);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
