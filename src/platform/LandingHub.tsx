@@ -69,70 +69,49 @@ export function LandingHub() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {GAMES.map((game) => {
-              const isPlayable = game.status === 'playable';
-              return (
-                <article
-                  key={game.id}
-                  className={`pixel-card p-5 flex flex-col justify-between ${
-                    isPlayable ? 'pixel-card-interactive' : 'opacity-80'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-4 pb-3 mb-4 border-b-4 border-dashed border-[var(--pixel-gray-dark)]">
-                      <div>
-                        <h3
-                          className="font-display text-sm sm:text-base mb-2"
-                          style={{ color: game.accentColor }}
-                        >
-                          {game.title}
-                        </h3>
-                        <div className="flex flex-wrap gap-2">
-                          <span className="pixel-badge bg-[var(--pixel-blue)] text-[var(--pixel-white)]">
-                            {game.playersBadge}
-                          </span>
-                          <span
-                            className={`pixel-badge ${
-                              isPlayable
-                                ? 'bg-[var(--pixel-green)] text-[var(--pixel-white)]'
-                                : 'bg-[var(--pixel-yellow)] text-[var(--pixel-black)]'
-                            }`}
-                          >
-                            {game.modeBadge}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="bg-[var(--pixel-black)] border-4 border-[var(--pixel-gray-dark)] p-2 shrink-0">
-                        <PixelIcon type={game.icon} />
+            {GAMES.map((game) => (
+              <article
+                key={game.id}
+                className="pixel-card pixel-card-interactive p-5 flex flex-col justify-between"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-4 pb-3 mb-4 border-b-4 border-dashed border-[var(--pixel-gray-dark)]">
+                    <div>
+                      <h3
+                        className="font-display text-sm sm:text-base mb-2"
+                        style={{ color: game.accentColor }}
+                      >
+                        {game.title}
+                      </h3>
+                      <div className="flex flex-wrap gap-2">
+                        <span className="pixel-badge bg-[var(--pixel-blue)] text-[var(--pixel-white)]">
+                          {game.playersBadge}
+                        </span>
+                        <span className="pixel-badge bg-[var(--pixel-green)] text-[var(--pixel-white)]">
+                          {game.modeBadge}
+                        </span>
                       </div>
                     </div>
-
-                    <p className="font-body text-xl text-[var(--text-secondary)] mb-6">
-                      {game.tagline}
-                    </p>
+                    <div className="bg-[var(--pixel-black)] border-4 border-[var(--pixel-gray-dark)] p-2 shrink-0">
+                      <PixelIcon type={game.icon} />
+                    </div>
                   </div>
 
-                  <div className="pt-3 border-t-4 border-dashed border-[var(--pixel-gray-dark)] flex justify-end">
-                    {isPlayable ? (
-                      <Link
-                        to={game.path}
-                        className="pixel-btn pixel-btn--primary w-full sm:w-auto"
-                      >
-                        Play
-                      </Link>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled
-                        className="pixel-btn w-full sm:w-auto"
-                      >
-                        Coming soon
-                      </button>
-                    )}
-                  </div>
-                </article>
-              );
-            })}
+                  <p className="font-body text-xl text-[var(--text-secondary)] mb-6">
+                    {game.tagline}
+                  </p>
+                </div>
+
+                <div className="pt-3 border-t-4 border-dashed border-[var(--pixel-gray-dark)] flex justify-end">
+                  <Link
+                    to={game.path}
+                    className="pixel-btn pixel-btn--primary w-full sm:w-auto"
+                  >
+                    Play
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
         </section>
       </div>

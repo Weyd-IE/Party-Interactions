@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   canCastVote,
+  computeNextAlarmAt,
   createInitialRoomState,
   detectImageContentType,
+  EMPTY_ROOM_MS,
+  HOST_FAILOVER_MS,
+  LEADER_DISCONNECT_GRACE_MS,
   pickNextLeader,
+  pruneDisconnectedLobbyPlayers,
+  readBodyUpTo,
+  recomputeArrivalRanks,
   resolveRound,
   toPublicRoomState,
 } from './roomEngine';
@@ -86,11 +93,13 @@ describe('Scavenger Hunt rotation, voting, scoring, and anonymity', () => {
       },
     };
 
-    // Anonymized during voting
+    // Anonymized during voting, but viewer still knows which photo is their own
     const pubVoting = toPublicRoomState(state, 'p2');
     expect(pubVoting.submissions.every((s) => s.playerId === null && s.playerName === null)).toBe(
       true
     );
+    expect(pubVoting.submissions.find((s) => s.id === 'sub-p2')?.isOwn).toBe(true);
+    expect(pubVoting.submissions.find((s) => s.id === 'sub-p3')?.isOwn).toBe(false);
 
     // Self-vote blocked
     expect(canCastVote(state, 'p2', 'sub-p2').ok).toBe(false);
@@ -149,5 +158,106 @@ describe('Scavenger Hunt rotation, voting, scoring, and anonymity', () => {
     expect(summary.winnerPlayerId).toBe('p3');
     expect(state.players.p2.score).toBe(0);
     expect(state.players.p3.score).toBe(130); // winner + 1st valid
+  });
+
+  it('schedules alarms for host failover, leader_only judging disconnect, and empty rooms', () => {
+    const now = 10_000;
+    const host = makePlayer('p1', 'Alice', true, false);
+    host.disconnectedAt = now;
+    const p2 = makePlayer('p2', 'Bob', false, true);
+    const state = createInitialRoomState('ABCD', host, now);
+    state.players.p2 = p2;
+
+    // Host disconnected in LOBBY -> alarm scheduled at host failover (+60s), not 30m idle
+    expect(computeNextAlarmAt(state, 1, now)).toBe(now + HOST_FAILOVER_MS);
+
+    // Leader disconnected in leader_only JUDGING -> alarm scheduled at 15s grace
+    state.phase = 'JUDGING';
+    state.config.judgingMode = 'leader_only';
+    state.currentLeaderId = host.id;
+    expect(computeNextAlarmAt(state, 1, now)).toBe(now + LEADER_DISCONNECT_GRACE_MS);
+
+    // Empty room -> alarm scheduled at EMPTY_ROOM_MS
+    p2.connected = false;
+    expect(computeNextAlarmAt(state, 0, now)).toBe(now + EMPTY_ROOM_MS);
+  });
+
+  it('resolves cleanly with no winner when all submissions are marked invalid', () => {
+    const p1 = makePlayer('p1', 'Alice', true);
+    const p2 = makePlayer('p2', 'Bob');
+    const state = createInitialRoomState('ABCD', p1, 1000);
+    state.players.p2 = p2;
+    state.config.judgingMode = 'leader_only';
+    state.phase = 'JUDGING';
+    state.roundNumber = 1;
+    state.currentLeaderId = 'p1';
+    state.submissions = {
+      p2: {
+        id: 'sub-p2',
+        playerId: 'p2',
+        roundNumber: 1,
+        serverReceivedAt: 2000,
+        arrivalRank: 1,
+        isValid: false,
+        contentType: 'image/jpeg',
+        byteSize: 1000,
+      },
+    };
+
+    const summary = resolveRound(state);
+    expect(summary.winnerPlayerId).toBeNull();
+    expect(state.players.p2.score).toBe(0);
+  });
+
+  it('recomputes arrival ranks when a player replaces their photo and prunes lobby ghosts', async () => {
+    const subs = {
+      p2: {
+        id: 'sub-p2',
+        playerId: 'p2',
+        roundNumber: 1,
+        serverReceivedAt: 3000, // replaced later than p3
+        arrivalRank: 1,
+        isValid: true,
+        contentType: 'image/jpeg' as const,
+        byteSize: 1000,
+      },
+      p3: {
+        id: 'sub-p3',
+        playerId: 'p3',
+        roundNumber: 1,
+        serverReceivedAt: 2000,
+        arrivalRank: 2,
+        isValid: true,
+        contentType: 'image/jpeg' as const,
+        byteSize: 1000,
+      },
+    };
+    recomputeArrivalRanks(subs);
+    expect(subs.p3.arrivalRank).toBe(1);
+    expect(subs.p2.arrivalRank).toBe(2);
+
+    // Streaming body cap rejects oversized chunked uploads without buffering past maxBytes
+    const big = new Request('https://example.com/photos', {
+      method: 'POST',
+      body: new Uint8Array(50),
+    });
+    expect(await readBodyUpTo(big, 40)).toBeNull();
+
+    const small = new Request('https://example.com/photos', {
+      method: 'POST',
+      body: new Uint8Array(30),
+    });
+    expect((await readBodyUpTo(small, 40))?.byteLength).toBe(30);
+
+    // Lobby ghost pruning removes players disconnected >= 60s
+    const host = makePlayer('p1', 'Alice', true, true);
+    const ghost = makePlayer('p2', 'Ghost', false, false);
+    ghost.disconnectedAt = 1000;
+    const state = createInitialRoomState('ABCD', host, 1000);
+    state.players.p2 = ghost;
+    state.rotationQueue.push('p2');
+    expect(pruneDisconnectedLobbyPlayers(state, 1000 + HOST_FAILOVER_MS)).toBe(true);
+    expect(state.players.p2).toBeUndefined();
+    expect(state.rotationQueue).toEqual(['p1']);
   });
 });

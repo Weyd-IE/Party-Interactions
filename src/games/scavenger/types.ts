@@ -34,6 +34,7 @@ export interface PublicSubmission {
   roundNumber: number;
   arrivalRank: number;
   isValid: boolean;
+  isOwn: boolean;
   playerId: string | null;
   playerName: string | null;
   votes: number | null;

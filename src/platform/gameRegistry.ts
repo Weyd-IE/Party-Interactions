@@ -6,7 +6,6 @@ export interface GameDefinition {
   playersBadge: string;
   modeBadge: string;
   accentColor: string;
-  status: 'playable' | 'coming_soon';
   icon: 'goblet' | 'camera';
 }
 
@@ -20,7 +19,6 @@ export const GAMES: GameDefinition[] = [
     playersBadge: '1 device',
     modeBadge: 'Available',
     accentColor: 'var(--pixel-pink)',
-    status: 'playable',
     icon: 'goblet',
   },
   {
@@ -32,7 +30,6 @@ export const GAMES: GameDefinition[] = [
     playersBadge: '2-16 players',
     modeBadge: 'Available',
     accentColor: 'var(--pixel-cyan)',
-    status: 'playable',
     icon: 'camera',
   },
 ];

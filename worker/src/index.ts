@@ -8,6 +8,27 @@ export interface Env {
   ALLOWED_ORIGIN?: string;
 }
 
+// shortcut: per-isolate in-memory rate limit; add a Cloudflare WAF Rate Limiting rule on POST /api/rooms for cross-edge enforcement
+const CREATE_WINDOW_MS = 60_000;
+const MAX_CREATES_PER_IP = 10;
+const createHitsByIp = new Map<string, number[]>();
+
+export function isCreateRateLimited(ip: string, now: number = Date.now()): boolean {
+  const recent = (createHitsByIp.get(ip) ?? []).filter((t) => now - t < CREATE_WINDOW_MS);
+  if (recent.length >= MAX_CREATES_PER_IP) {
+    createHitsByIp.set(ip, recent);
+    return true;
+  }
+  recent.push(now);
+  createHitsByIp.set(ip, recent);
+  if (createHitsByIp.size > 1000) {
+    for (const [k, times] of createHitsByIp) {
+      if (times.every((t) => now - t >= CREATE_WINDOW_MS)) createHitsByIp.delete(k);
+    }
+  }
+  return false;
+}
+
 function corsHeaders(request: Request, env: Env): Record<string, string> {
   const configured = (env.ALLOWED_ORIGIN ?? '*').split(',').map((s) => s.trim());
   const reqOrigin = request.headers.get('Origin') ?? '';
@@ -17,11 +38,15 @@ function corsHeaders(request: Request, env: Env): Record<string, string> {
       ? reqOrigin
       : configured[0] ?? '*';
 
-  return {
+  const headers: Record<string, string> = {
     'Access-Control-Allow-Origin': allowOrigin,
     'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   };
+  if (allowOrigin !== '*') {
+    headers['Vary'] = 'Origin';
+  }
+  return headers;
 }
 
 function withCors(response: Response, request: Request, env: Env): Response {
@@ -52,6 +77,14 @@ export default {
 
     // Create a new lobby
     if (request.method === 'POST' && pathname === '/api/rooms') {
+      const clientIp = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+      if (isCreateRateLimited(clientIp)) {
+        return withCors(
+          Response.json({ error: 'Too many rooms created. Please wait a minute.' }, { status: 429 }),
+          request,
+          env
+        );
+      }
       let body: { displayName?: string };
       try {
         body = (await request.json()) as { displayName?: string };
@@ -91,10 +124,20 @@ export default {
 
     const roomCode = match[1];
     const subPath = match[2];
+    const isAllowedSubPath =
+      (request.method === 'POST' && subPath === '/join') ||
+      (subPath === '/ws' && request.headers.get('Upgrade')?.toLowerCase() === 'websocket') ||
+      (request.method === 'POST' && subPath === '/photos') ||
+      (request.method === 'GET' && /^\/photos\/[a-zA-Z0-9-]+$/.test(subPath));
+
+    if (!isAllowedSubPath) {
+      return withCors(Response.json({ error: 'Not found.' }, { status: 404 }), request, env);
+    }
+
     const stub = env.SCAVENGER_ROOM.getByName(roomCode);
 
     // WebSocket upgrade passes directly through without wrapping Response
-    if (subPath === '/ws' && request.headers.get('Upgrade') === 'websocket') {
+    if (subPath === '/ws') {
       return stub.fetch(request);
     }
 

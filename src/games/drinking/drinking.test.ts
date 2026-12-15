@@ -3,7 +3,9 @@ import { BUILT_IN_CATEGORIES, BUILT_IN_ENTRIES } from './builtInLibrary';
 import { drawNextEntryId, getEligibleEntries } from './deck';
 import {
   createDefaultStorage,
+  DrinkingGameStorageSchema,
   loadDrinkingStorage,
+  MAX_CUSTOM_CATEGORIES,
   mergeImportedBackup,
   parseImportedBackup,
   resolveCategories,
@@ -55,6 +57,31 @@ describe('Drinking Game localStorage persistence', () => {
     const loaded = loadDrinkingStorage(fakeStorage);
     expect(loaded.data.schemaVersion).toBe(1);
     expect(loaded.data.ageVerified18Plus).toBe(false);
+    expect(loaded.storageUnavailable).toBe(false);
+  });
+
+  it('caps merged custom categories to schema limits so reloads never wipe data', () => {
+    const base = createDefaultStorage();
+    const incoming = createDefaultStorage();
+    for (let i = 0; i < 70; i++) {
+      base.customCategories.push({
+        id: `base-${i}`,
+        name: `Base ${i}`,
+        isMature: false,
+        isCustom: true,
+        enabled: true,
+      });
+      incoming.customCategories.push({
+        id: `inc-${i}`,
+        name: `Inc ${i}`,
+        isMature: false,
+        isCustom: true,
+        enabled: true,
+      });
+    }
+    const merged = mergeImportedBackup(base, incoming, 'merge');
+    expect(merged.customCategories.length).toBe(MAX_CUSTOM_CATEGORIES);
+    expect(DrinkingGameStorageSchema.safeParse(merged).success).toBe(true);
   });
 
   it('validates and merges imported JSON backups without duplicating custom entries', () => {

@@ -17,32 +17,27 @@ export async function compressImageSource(
     throw new Error('Could not read image dimensions.');
   }
 
-  const scale = Math.min(1, MAX_DIMENSION / Math.max(naturalW, naturalH));
-  const width = Math.max(1, Math.round(naturalW * scale));
-  const height = Math.max(1, Math.round(naturalH * scale));
-
+  const baseScale = Math.min(1, MAX_DIMENSION / Math.max(naturalW, naturalH));
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Canvas is not supported in this browser.');
-  ctx.drawImage(source, 0, 0, width, height);
-
+  const scaleFactors = [1, 0.65, 0.4, 0.25];
   const qualities = [0.78, 0.62, 0.45, 0.3];
-  for (const quality of qualities) {
-    const blob = await canvasToBlob(canvas, 'image/jpeg', quality);
-    if (blob.size <= TARGET_MAX_BYTES) {
-      return blob;
+
+  for (const factor of scaleFactors) {
+    canvas.width = Math.max(1, Math.round(naturalW * baseScale * factor));
+    canvas.height = Math.max(1, Math.round(naturalH * baseScale * factor));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Canvas is not supported in this browser.');
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+    for (const quality of qualities) {
+      const blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+      if (blob.size <= TARGET_MAX_BYTES) {
+        return blob;
+      }
     }
   }
 
-  // Final fallback: half dimensions
-  canvas.width = Math.max(1, Math.round(width * 0.6));
-  canvas.height = Math.max(1, Math.round(height * 0.6));
-  const ctx2 = canvas.getContext('2d');
-  if (!ctx2) throw new Error('Canvas is not supported in this browser.');
-  ctx2.drawImage(source, 0, 0, canvas.width, canvas.height);
-  return canvasToBlob(canvas, 'image/jpeg', 0.5);
+  throw new Error('Could not compress photo under 400 KB. Try a different image.');
 }
 
 export async function compressImageFile(file: File): Promise<Blob> {
@@ -75,13 +70,4 @@ function canvasToBlob(
       quality
     );
   });
-}
-
-export function downloadBlob(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

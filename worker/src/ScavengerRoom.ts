@@ -1,24 +1,27 @@
 import { DurableObject } from 'cloudflare:workers';
 import {
   canCastVote,
+  computeNextAlarmAt,
   createInitialRoomState,
   detectImageContentType,
+  EMPTY_ROOM_MS,
+  GAME_OVER_EXPIRE_MS,
   getEligibleSubmitters,
   getEligibleVoters,
+  IDLE_LOBBY_MS,
+  LEADER_DISCONNECT_GRACE_MS,
   MAX_PHOTO_BYTES,
   PICK_OBJECTIVE_SEC,
   pickNextLeader,
   promoteConnectedHostIfNeeded,
+  pruneDisconnectedLobbyPlayers,
+  readBodyUpTo,
+  recomputeArrivalRanks,
   resolveRound,
   sanitizeConfigPatch,
   toPublicRoomState,
 } from './roomEngine';
 import type { ClientMessage, Player, RoomState, ServerMessage } from './types';
-
-const IDLE_LOBBY_MS = 30 * 60 * 1000;
-const EMPTY_ROOM_MS = 5 * 60 * 1000;
-const GAME_OVER_EXPIRE_MS = 10 * 60 * 1000;
-const LEADER_DISCONNECT_GRACE_MS = 15 * 1000;
 
 interface SocketAttachment {
   playerId: string;
@@ -30,18 +33,7 @@ export class ScavengerRoom extends DurableObject<unknown> {
   constructor(ctx: DurableObjectState, env: unknown) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
-      this.ctx.storage.sql.exec(`
-        CREATE TABLE IF NOT EXISTS room_meta (
-          id INTEGER PRIMARY KEY CHECK (id = 1),
-          state_json TEXT NOT NULL
-        );
-        CREATE TABLE IF NOT EXISTS photos (
-          id TEXT PRIMARY KEY,
-          round_number INTEGER NOT NULL,
-          content_type TEXT NOT NULL,
-          data BLOB NOT NULL
-        );
-      `);
+      this.ensureTables();
       const row = this.ctx.storage.sql
         .exec<{ state_json: string }>('SELECT state_json FROM room_meta WHERE id = 1')
         .toArray()[0];
@@ -49,6 +41,21 @@ export class ScavengerRoom extends DurableObject<unknown> {
         this.state = JSON.parse(row.state_json) as RoomState;
       }
     });
+  }
+
+  private ensureTables(): void {
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS room_meta (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        state_json TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS photos (
+        id TEXT PRIMARY KEY,
+        round_number INTEGER NOT NULL,
+        content_type TEXT NOT NULL,
+        data BLOB NOT NULL
+      );
+    `);
   }
 
   private persistState(): void {
@@ -69,31 +76,8 @@ export class ScavengerRoom extends DurableObject<unknown> {
 
   private async scheduleNextAlarm(): Promise<void> {
     if (!this.state) return;
-    const now = Date.now();
-    const deadlines: number[] = [];
-
-    if (this.state.phaseEndsAt && this.state.phaseEndsAt > now) {
-      deadlines.push(this.state.phaseEndsAt);
-    }
-
-    if (this.getConnectedCount() === 0) {
-      deadlines.push(this.state.lastActivityAt + EMPTY_ROOM_MS);
-    } else if (this.state.phase === 'GAME_OVER') {
-      deadlines.push(this.state.lastActivityAt + GAME_OVER_EXPIRE_MS);
-    } else {
-      deadlines.push(this.state.lastActivityAt + IDLE_LOBBY_MS);
-    }
-
-    // If current leader is disconnected during objective pick, check after 15s grace
-    if (this.state.phase === 'PICKING_OBJECTIVE' && this.state.currentLeaderId) {
-      const leader = this.state.players[this.state.currentLeaderId];
-      if (leader && !leader.connected && leader.disconnectedAt) {
-        deadlines.push(leader.disconnectedAt + LEADER_DISCONNECT_GRACE_MS);
-      }
-    }
-
-    const earliest = Math.min(...deadlines);
-    await this.ctx.storage.setAlarm(Math.max(earliest, now + 1000));
+    const nextAt = computeNextAlarmAt(this.state, this.getConnectedCount(), Date.now());
+    await this.ctx.storage.setAlarm(nextAt);
   }
 
   private sendToSocket(ws: WebSocket, msg: ServerMessage): void {
@@ -195,14 +179,29 @@ export class ScavengerRoom extends DurableObject<unknown> {
     const url = new URL(request.url);
     const pathname = url.pathname;
 
-    // 1. Initialize a new room
+    // 1. Initialize a new room (internal Worker-to-DO route only)
     if (request.method === 'POST' && pathname.endsWith('/init')) {
+      if (url.hostname !== 'room.internal') {
+        return Response.json({ error: 'Not found.' }, { status: 404 });
+      }
       if (this.state) {
         return Response.json({ error: 'Room already exists.' }, { status: 409 });
       }
-      const body = (await request.json()) as { roomCode: string; displayName: string };
-      const name = (body.displayName ?? '').trim().slice(0, 20);
-      if (!name) {
+      let body: { roomCode?: unknown; displayName?: unknown };
+      try {
+        const parsed: unknown = await request.json();
+        if (!parsed || typeof parsed !== 'object') {
+          return Response.json({ error: 'Invalid request body.' }, { status: 400 });
+        }
+        body = parsed as { roomCode?: unknown; displayName?: unknown };
+      } catch {
+        return Response.json({ error: 'Invalid request body.' }, { status: 400 });
+      }
+      const name = (typeof body.displayName === 'string' ? body.displayName : '')
+        .trim()
+        .slice(0, 20);
+      const roomCode = typeof body.roomCode === 'string' ? body.roomCode : '';
+      if (!name || !roomCode) {
         return Response.json({ error: 'Display name is required.' }, { status: 400 });
       }
       const now = Date.now();
@@ -217,7 +216,9 @@ export class ScavengerRoom extends DurableObject<unknown> {
         disconnectedAt: null,
         spectatingRound: null,
       };
-      this.state = createInitialRoomState(body.roomCode, host, now);
+      // Re-create tables in case destroyRoom() ran deleteAll() on this live DO instance
+      this.ensureTables();
+      this.state = createInitialRoomState(roomCode, host, now);
       this.persistState();
       await this.scheduleNextAlarm();
 
@@ -242,8 +243,19 @@ export class ScavengerRoom extends DurableObject<unknown> {
         return Response.json({ error: 'This room is full.' }, { status: 400 });
       }
 
-      const body = (await request.json()) as { displayName: string };
-      const name = (body.displayName ?? '').trim().slice(0, 20);
+      let body: { displayName?: unknown };
+      try {
+        const parsed: unknown = await request.json();
+        if (!parsed || typeof parsed !== 'object') {
+          return Response.json({ error: 'Invalid request body.' }, { status: 400 });
+        }
+        body = parsed as { displayName?: unknown };
+      } catch {
+        return Response.json({ error: 'Invalid request body.' }, { status: 400 });
+      }
+      const name = (typeof body.displayName === 'string' ? body.displayName : '')
+        .trim()
+        .slice(0, 20);
       if (!name) {
         return Response.json({ error: 'Display name is required.' }, { status: 400 });
       }
@@ -276,7 +288,7 @@ export class ScavengerRoom extends DurableObject<unknown> {
     }
 
     // 3. WebSocket upgrade
-    if (request.headers.get('Upgrade') === 'websocket') {
+    if (request.headers.get('Upgrade')?.toLowerCase() === 'websocket') {
       if (!this.state) {
         return new Response('Room not found.', { status: 404 });
       }
@@ -341,14 +353,13 @@ export class ScavengerRoom extends DurableObject<unknown> {
         );
       }
 
-      const buffer = await request.arrayBuffer();
-      if (buffer.byteLength === 0 || buffer.byteLength > MAX_PHOTO_BYTES) {
+      const bytes = await readBodyUpTo(request, MAX_PHOTO_BYTES);
+      if (!bytes || bytes.byteLength === 0) {
         return Response.json(
           { error: 'Photo must be under 400 KB.' },
           { status: 413 }
         );
       }
-      const bytes = new Uint8Array(buffer);
       const contentType = detectImageContentType(bytes);
       if (!contentType) {
         return Response.json(
@@ -360,8 +371,6 @@ export class ScavengerRoom extends DurableObject<unknown> {
       const now = Date.now();
       const existing = this.state.submissions[player.id];
       const submissionId = existing?.id ?? crypto.randomUUID();
-      const arrivalRank =
-        existing?.arrivalRank ?? Object.keys(this.state.submissions).length + 1;
 
       this.ctx.storage.sql.exec(
         'INSERT OR REPLACE INTO photos (id, round_number, content_type, data) VALUES (?, ?, ?, ?)',
@@ -371,16 +380,19 @@ export class ScavengerRoom extends DurableObject<unknown> {
         bytes
       );
 
+      // Replacing a photo resets its timestamp so players cannot lock #1 with a dummy upload
       this.state.submissions[player.id] = {
         id: submissionId,
         playerId: player.id,
         roundNumber: this.state.roundNumber,
-        serverReceivedAt: existing?.serverReceivedAt ?? now,
-        arrivalRank,
+        serverReceivedAt: now,
+        arrivalRank: 0,
         isValid: true,
         contentType,
         byteSize: bytes.byteLength,
       };
+      recomputeArrivalRanks(this.state.submissions);
+      const arrivalRank = this.state.submissions[player.id].arrivalRank;
       this.state.lastActivityAt = now;
 
       // If all eligible connected players have submitted, advance immediately to judging
@@ -448,7 +460,11 @@ export class ScavengerRoom extends DurableObject<unknown> {
 
     let msg: ClientMessage;
     try {
-      msg = JSON.parse(rawMessage) as ClientMessage;
+      const parsed: unknown = JSON.parse(rawMessage);
+      if (!parsed || typeof parsed !== 'object' || typeof (parsed as { type?: unknown }).type !== 'string') {
+        return;
+      }
+      msg = parsed as ClientMessage;
     } catch {
       return;
     }
@@ -470,6 +486,7 @@ export class ScavengerRoom extends DurableObject<unknown> {
           });
           return;
         }
+        if (!msg.config || typeof msg.config !== 'object') return;
         this.state.config = sanitizeConfigPatch(this.state.config, msg.config);
         break;
       }
@@ -501,7 +518,9 @@ export class ScavengerRoom extends DurableObject<unknown> {
         ) {
           return;
         }
-        const objective = (msg.objective ?? '').trim().slice(0, 120);
+        const objective = (typeof msg.objective === 'string' ? msg.objective : '')
+          .trim()
+          .slice(0, 120);
         if (!objective) {
           this.sendToSocket(ws, {
             type: 'ERROR',
@@ -516,6 +535,7 @@ export class ScavengerRoom extends DurableObject<unknown> {
       }
 
       case 'CAST_VOTE': {
+        if (typeof msg.submissionId !== 'string') return;
         const check = canCastVote(this.state, player.id, msg.submissionId);
         if (!check.ok) {
           this.sendToSocket(ws, { type: 'ERROR', message: check.error });
@@ -539,7 +559,8 @@ export class ScavengerRoom extends DurableObject<unknown> {
         if (
           this.state.phase !== 'JUDGING' ||
           this.state.config.judgingMode !== 'leader_only' ||
-          this.state.currentLeaderId !== player.id
+          this.state.currentLeaderId !== player.id ||
+          typeof msg.submissionId !== 'string'
         ) {
           return;
         }
@@ -556,11 +577,17 @@ export class ScavengerRoom extends DurableObject<unknown> {
         if (
           this.state.phase !== 'JUDGING' ||
           this.state.config.judgingMode !== 'leader_only' ||
-          this.state.currentLeaderId !== player.id
+          this.state.currentLeaderId !== player.id ||
+          typeof msg.submissionId !== 'string'
         ) {
           return;
         }
-        resolveRound(this.state, msg.submissionId);
+        const validSubs = Object.values(this.state.submissions).filter((s) => s.isValid);
+        if (validSubs.length > 0 && !validSubs.some((s) => s.id === msg.submissionId)) {
+          this.sendToSocket(ws, { type: 'ERROR', message: 'Select a valid submission.' });
+          return;
+        }
+        resolveRound(this.state, msg.submissionId || undefined);
         this.state.phase = 'ROUND_RESULTS';
         this.state.phaseEndsAt = null;
         break;
@@ -601,6 +628,23 @@ export class ScavengerRoom extends DurableObject<unknown> {
         break;
       }
 
+      case 'LEAVE_ROOM': {
+        if (this.state.phase === 'LOBBY') {
+          delete this.state.players[player.id];
+          this.state.rotationQueue = this.state.rotationQueue.filter((id) => id !== player.id);
+          promoteConnectedHostIfNeeded(this.state, now);
+        } else {
+          player.connected = false;
+          player.disconnectedAt = now;
+        }
+        try {
+          ws.close(1000, 'Left room');
+        } catch {
+          // Ignore close errors
+        }
+        break;
+      }
+
       case 'CLOSE_ROOM': {
         if (!player.isHost) return;
         await this.destroyRoom('The host closed the room.');
@@ -632,6 +676,31 @@ export class ScavengerRoom extends DurableObject<unknown> {
       player.connected = false;
       player.disconnectedAt = now;
       this.state.lastActivityAt = now;
+
+      // Advance immediately if all remaining connected eligible players have finished
+      if (this.state.phase === 'HUNTING') {
+        const eligible = getEligibleSubmitters(this.state);
+        if (
+          eligible.length > 0 &&
+          eligible.every((p) => Boolean(this.state!.submissions[p.id]))
+        ) {
+          this.enterJudgingOrResults(now);
+        }
+      } else if (
+        this.state.phase === 'JUDGING' &&
+        this.state.config.judgingMode === 'voting'
+      ) {
+        const eligibleVoters = getEligibleVoters(this.state);
+        if (
+          eligibleVoters.length > 0 &&
+          eligibleVoters.every((p) => Boolean(this.state!.votes[p.id]))
+        ) {
+          resolveRound(this.state);
+          this.state.phase = 'ROUND_RESULTS';
+          this.state.phaseEndsAt = null;
+        }
+      }
+
       this.persistState();
       this.broadcastState();
       await this.scheduleNextAlarm();
@@ -666,10 +735,11 @@ export class ScavengerRoom extends DurableObject<unknown> {
       return;
     }
 
-    // 2. Host transfer if host disconnected >60s
+    // 2. Host transfer and lobby ghost cleanup if disconnected >60s
     promoteConnectedHostIfNeeded(this.state, now);
+    pruneDisconnectedLobbyPlayers(this.state, now);
 
-    // 3. Disconnected leader skip during PICKING_OBJECTIVE
+    // 3. Disconnected leader skip during PICKING_OBJECTIVE (do NOT bump lastActivityAt so idle rooms still expire)
     if (this.state.phase === 'PICKING_OBJECTIVE' && this.state.currentLeaderId) {
       const leader = this.state.players[this.state.currentLeaderId];
       const leaderTimedOut =
@@ -683,7 +753,23 @@ export class ScavengerRoom extends DurableObject<unknown> {
       if (leaderTimedOut || leaderOfflinePastGrace) {
         this.state.currentLeaderId = pickNextLeader(this.state);
         this.state.phaseEndsAt = now + PICK_OBJECTIVE_SEC * 1000;
-        this.state.lastActivityAt = now;
+      }
+    }
+
+    // 3b. Reassign leader if disconnected during leader_only JUDGING so the round cannot deadlock
+    if (
+      this.state.phase === 'JUDGING' &&
+      this.state.config.judgingMode === 'leader_only' &&
+      this.state.currentLeaderId
+    ) {
+      const leader = this.state.players[this.state.currentLeaderId];
+      if (
+        leader &&
+        !leader.connected &&
+        leader.disconnectedAt !== null &&
+        now >= leader.disconnectedAt + LEADER_DISCONNECT_GRACE_MS
+      ) {
+        this.state.currentLeaderId = pickNextLeader(this.state);
       }
     }
 
@@ -695,7 +781,6 @@ export class ScavengerRoom extends DurableObject<unknown> {
         resolveRound(this.state);
         this.state.phase = 'ROUND_RESULTS';
         this.state.phaseEndsAt = null;
-        this.state.lastActivityAt = now;
       }
     }
 

@@ -54,14 +54,22 @@ interface JoinResponse {
   state: PublicRoomState;
 }
 
+async function parseJsonSafe<T>(res: Response): Promise<T | null> {
+  try {
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export async function createRoom(displayName: string): Promise<JoinResponse> {
   const res = await fetch(`${getApiBaseUrl()}/api/rooms`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName }),
   });
-  const data = (await res.json()) as JoinResponse & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? 'Could not create lobby.');
+  const data = await parseJsonSafe<JoinResponse & { error?: string }>(res);
+  if (!res.ok || !data) throw new Error(data?.error ?? 'Could not create lobby.');
   return data;
 }
 
@@ -72,8 +80,8 @@ export async function joinRoom(roomCode: string, displayName: string): Promise<J
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ displayName }),
   });
-  const data = (await res.json()) as JoinResponse & { error?: string };
-  if (!res.ok) throw new Error(data.error ?? 'Could not join lobby.');
+  const data = await parseJsonSafe<JoinResponse & { error?: string }>(res);
+  if (!res.ok || !data) throw new Error(data?.error ?? 'Could not join lobby.');
   return data;
 }
 
@@ -90,8 +98,10 @@ export async function uploadPhoto(
     },
     body: blob,
   });
-  const data = (await res.json()) as { submissionId?: string; arrivalRank?: number; error?: string };
-  if (!res.ok) throw new Error(data.error ?? 'Could not upload photo.');
+  const data = await parseJsonSafe<{ submissionId?: string; arrivalRank?: number; error?: string }>(
+    res
+  );
+  if (!res.ok || !data) throw new Error(data?.error ?? 'Could not upload photo.');
   return {
     submissionId: data.submissionId ?? '',
     arrivalRank: data.arrivalRank ?? 1,

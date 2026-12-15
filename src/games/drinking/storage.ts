@@ -3,6 +3,8 @@ import { BUILT_IN_CATEGORIES, BUILT_IN_ENTRIES } from './builtInLibrary';
 import type { Category, DrinkingGameStorage, PromptEntry } from './types';
 
 export const STORAGE_KEY = 'partyfun:drinking:v1';
+export const MAX_CUSTOM_CATEGORIES = 100;
+export const MAX_CUSTOM_ENTRIES = 2000;
 
 const CategorySchema = z.object({
   id: z.string().min(1).max(64),
@@ -33,8 +35,8 @@ export const DrinkingGameStorageSchema = z.object({
     disabledBuiltInCategoryIds: z.array(z.string().max(64)),
     disabledBuiltInEntryIds: z.array(z.string().max(64)),
   }),
-  customCategories: z.array(CategorySchema).max(100),
-  customEntries: z.array(PromptEntrySchema).max(2000),
+  customCategories: z.array(CategorySchema).max(MAX_CUSTOM_CATEGORIES),
+  customEntries: z.array(PromptEntrySchema).max(MAX_CUSTOM_ENTRIES),
 });
 
 export function createDefaultStorage(): DrinkingGameStorage {
@@ -59,16 +61,21 @@ export function loadDrinkingStorage(
   if (!storage) {
     return { data: memoryFallback ?? createDefaultStorage(), storageUnavailable: true };
   }
+  let raw: string | null;
   try {
-    const raw = storage.getItem(STORAGE_KEY);
-    if (!raw) return { data: createDefaultStorage(), storageUnavailable: false };
+    raw = storage.getItem(STORAGE_KEY);
+  } catch {
+    return { data: memoryFallback ?? createDefaultStorage(), storageUnavailable: true };
+  }
+  if (!raw) return { data: createDefaultStorage(), storageUnavailable: false };
+  try {
     const parsed = DrinkingGameStorageSchema.safeParse(JSON.parse(raw));
     if (!parsed.success) {
       return { data: createDefaultStorage(), storageUnavailable: false };
     }
     return { data: parsed.data, storageUnavailable: false };
   } catch {
-    return { data: memoryFallback ?? createDefaultStorage(), storageUnavailable: true };
+    return { data: createDefaultStorage(), storageUnavailable: false };
   }
 }
 
@@ -130,13 +137,13 @@ export function mergeImportedBackup(
   const mergedCats = [
     ...current.customCategories,
     ...incoming.customCategories.filter((c) => !existingCatIds.has(c.id)),
-  ];
+  ].slice(0, MAX_CUSTOM_CATEGORIES);
 
   const existingEntryIds = new Set(current.customEntries.map((e) => e.id));
   const mergedEntries = [
     ...current.customEntries,
     ...incoming.customEntries.filter((e) => !existingEntryIds.has(e.id)),
-  ];
+  ].slice(0, MAX_CUSTOM_ENTRIES);
 
   return {
     ...current,

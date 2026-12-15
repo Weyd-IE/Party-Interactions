@@ -21,6 +21,7 @@ interface PlayerWheelProps {
 export function PlayerWheel({ players, disabled, onResult }: PlayerWheelProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const angleRef = useRef(0);
+  const rafRef = useRef<number | null>(null);
   const [spinning, setSpinning] = useState(false);
 
   const drawWheel = (rotation: number) => {
@@ -80,7 +81,18 @@ export function PlayerWheel({ players, disabled, onResult }: PlayerWheelProps) {
   };
 
   useEffect(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+      setSpinning(false);
+    }
     drawWheel(angleRef.current);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
   }, [players]);
 
   const handleSpin = () => {
@@ -125,14 +137,15 @@ export function PlayerWheel({ players, disabled, onResult }: PlayerWheelProps) {
       drawWheel(current);
 
       if (t < 1) {
-        requestAnimationFrame(tick);
+        rafRef.current = requestAnimationFrame(tick);
       } else {
+        rafRef.current = null;
         setSpinning(false);
         onResult(players[targetIndex]);
       }
     };
 
-    requestAnimationFrame(tick);
+    rafRef.current = requestAnimationFrame(tick);
   };
 
   return (

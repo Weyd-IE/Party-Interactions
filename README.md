@@ -125,7 +125,7 @@ npm run build
 - **Shareable Drinking Games decks:** Encode small custom card packs into shareable links or QR codes so friends can import them without exchanging JSON files.
 
 ## License
-<!-- confirm: license -->
+[MIT](LICENSE)
 
 ## Acknowledgements
 - Visual styling adapted from the [Pixel Quest 8-Bit Design System](https://ggprompts.com/styles/pixel-art.html) using Google Fonts (`Press Start 2P` and `VT323`).

@@ -1,26 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { PixelModal } from '../../platform/components/PixelModal';
 import { TopBar } from '../../platform/components/TopBar';
-import {
-  clearSession,
-  createRoom,
-  getPhotoUrl,
-  getWebSocketUrl,
-  joinRoom,
-  loadSession,
-  saveSession,
-  uploadPhoto,
-} from './api';
+import { createRoom, getPhotoUrl, joinRoom, uploadPhoto } from './api';
 import { CameraCapture } from './CameraCapture';
 import { QRCodeBox } from './QRCodeBox';
-import type {
-  JudgingMode,
-  LeaderMode,
-  PublicRoomState,
-  ServerMessage,
-  SessionCredentials,
-} from './types';
+import type { JudgingMode, LeaderMode, SessionCredentials } from './types';
+import { useScavengerRoom } from './useScavengerRoom';
 
 const RANDOM_OBJECTIVES = [
   'Something red and round',
@@ -87,15 +73,18 @@ export function ScavengerHuntPage() {
   const { code: urlCode } = useParams<{ code?: string }>();
   const navigate = useNavigate();
 
-  const [creds, setCreds] = useState<SessionCredentials | null>(() => {
-    const saved = loadSession();
-    if (saved && (!urlCode || saved.roomCode === urlCode.toUpperCase())) {
-      return saved;
-    }
-    return null;
-  });
-  const [room, setRoom] = useState<PublicRoomState | null>(null);
-  const [wsConnected, setWsConnected] = useState(false);
+  const {
+    creds,
+    room,
+    wsConnected,
+    errorMsg,
+    setErrorMsg,
+    noticeMsg,
+    setNoticeMsg,
+    sendMessage,
+    enterRoom,
+    leaveRoom,
+  } = useScavengerRoom(urlCode);
 
   // Entry form
   const [displayName, setDisplayName] = useState('');
@@ -103,14 +92,10 @@ export function ScavengerHuntPage() {
   const [entryMode, setEntryMode] = useState<'create' | 'join'>(urlCode ? 'join' : 'create');
   const [busy, setBusy] = useState(false);
 
-  // Gameplay inputs & feedback
+  // Gameplay inputs & modals
   const [objectiveInput, setObjectiveInput] = useState('');
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-
-  const wsRef = useRef<WebSocket | null>(null);
 
   useEffect(() => {
     document.title = 'Scavenger Hunt — Party-Fun';
@@ -122,82 +107,6 @@ export function ScavengerHuntPage() {
       setEntryMode('join');
     }
   }, [urlCode]);
-
-  const sendMessage = useCallback((payload: Record<string, unknown>) => {
-    const ws = wsRef.current;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify(payload));
-    }
-  }, []);
-
-  // WebSocket connection with automatic reconnect
-  useEffect(() => {
-    if (!creds) return;
-    let disposed = false;
-    let reconnectAttempt = 0;
-    let reconnectTimer: number | null = null;
-    let pingTimer: number | null = null;
-
-    const connect = () => {
-      if (disposed) return;
-      const ws = new WebSocket(getWebSocketUrl(creds.roomCode, creds.sessionToken));
-      wsRef.current = ws;
-
-      ws.onopen = () => {
-        if (disposed) return;
-        reconnectAttempt = 0;
-        setWsConnected(true);
-        setErrorMsg(null);
-        pingTimer = window.setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'PING' }));
-          }
-        }, 25_000);
-      };
-
-      ws.onmessage = (event) => {
-        if (disposed || typeof event.data !== 'string') return;
-        try {
-          const msg = JSON.parse(event.data) as ServerMessage;
-          if (msg.type === 'STATE') {
-            setRoom(msg.state);
-          } else if (msg.type === 'ERROR') {
-            setErrorMsg(msg.message);
-          } else if (msg.type === 'ROOM_CLOSED') {
-            setNoticeMsg(msg.reason);
-            clearSession();
-            setCreds(null);
-            setRoom(null);
-          }
-        } catch {
-          // Ignore malformed server payload
-        }
-      };
-
-      ws.onclose = (ev) => {
-        if (pingTimer) window.clearInterval(pingTimer);
-        setWsConnected(false);
-        if (disposed) return;
-        if (ev.code === 1000 && ev.reason === 'Reconnected') return;
-        // Exponential backoff reconnect up to 8s
-        const delay = Math.min(8000, 1000 * Math.pow(2, reconnectAttempt));
-        reconnectAttempt += 1;
-        reconnectTimer = window.setTimeout(connect, delay);
-      };
-    };
-
-    connect();
-
-    return () => {
-      disposed = true;
-      if (reconnectTimer) window.clearTimeout(reconnectTimer);
-      if (pingTimer) window.clearInterval(pingTimer);
-      if (wsRef.current) {
-        wsRef.current.close(1000, 'Left page');
-        wsRef.current = null;
-      }
-    };
-  }, [creds]);
 
   const handleCreateOrJoin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -220,9 +129,7 @@ export function ScavengerHuntPage() {
         playerId: res.playerId,
         sessionToken: res.sessionToken,
       };
-      saveSession(nextCreds);
-      setCreds(nextCreds);
-      setRoom(res.state);
+      enterRoom(nextCreds, res.state);
       navigate('/scavenger', { replace: true });
     } catch (err) {
       setErrorMsg(
@@ -233,13 +140,6 @@ export function ScavengerHuntPage() {
     } finally {
       setBusy(false);
     }
-  };
-
-  const leaveRoom = () => {
-    clearSession();
-    setCreds(null);
-    setRoom(null);
-    setErrorMsg(null);
   };
 
   const me = useMemo(
@@ -707,7 +607,7 @@ export function ScavengerHuntPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {room.submissions.map((sub, idx) => {
-                    const isOwn = sub.playerId === room.viewerId;
+                    const isOwn = sub.isOwn;
                     const isVoted = room.viewerVoteSubmissionId === sub.id;
                     return (
                       <div
@@ -784,6 +684,21 @@ export function ScavengerHuntPage() {
                     );
                   })}
                 </div>
+
+                {room.config.judgingMode === 'leader_only' &&
+                  isLeader &&
+                  room.submissions.length > 0 &&
+                  room.submissions.every((s) => !s.isValid) && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        sendMessage({ type: 'LEADER_PICK_WINNER', submissionId: '' })
+                      }
+                      className="pixel-btn pixel-btn--warning w-full py-3"
+                    >
+                      Finish round (no valid photos)
+                    </button>
+                  )}
               </section>
             )}
 

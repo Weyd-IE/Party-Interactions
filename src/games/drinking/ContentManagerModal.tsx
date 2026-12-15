@@ -1,6 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { PixelModal } from '../../platform/components/PixelModal';
-import { mergeImportedBackup, parseImportedBackup } from './storage';
+import { downloadBlob } from '../../platform/downloadBlob';
+import {
+  MAX_CUSTOM_CATEGORIES,
+  MAX_CUSTOM_ENTRIES,
+  mergeImportedBackup,
+  parseImportedBackup,
+} from './storage';
 import type {
   Category,
   DrinkingGameStorage,
@@ -61,9 +67,15 @@ export function ContentManagerModal({
     return map;
   }, [entries]);
 
+  const lockedMatureCatIds = useMemo(() => {
+    if (storage.ageVerified18Plus) return new Set<string>();
+    return new Set(categories.filter((c) => c.isMature).map((c) => c.id));
+  }, [categories, storage.ageVerified18Plus]);
+
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
     return entries.filter((item) => {
+      if (lockedMatureCatIds.has(item.categoryId)) return false;
       if (selectedCatId !== 'all' && item.categoryId !== selectedCatId) return false;
       if (statusFilter === 'enabled' && !item.enabled) return false;
       if (statusFilter === 'disabled' && item.enabled) return false;
@@ -72,7 +84,7 @@ export function ContentManagerModal({
       if (q && !item.text.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [entries, selectedCatId, statusFilter, typeFilter, search]);
+  }, [entries, lockedMatureCatIds, selectedCatId, statusFilter, typeFilter, search]);
 
   const toggleCategory = (cat: Category) => {
     if (cat.isMature && !storage.ageVerified18Plus && !cat.enabled) {
@@ -125,7 +137,7 @@ export function ContentManagerModal({
 
   const addCategory = () => {
     const name = newCatName.trim();
-    if (!name) return;
+    if (!name || storage.customCategories.length >= MAX_CUSTOM_CATEGORIES) return;
     const id = `custom-cat-${Date.now()}`;
     const nextCat: Category = {
       id,
@@ -150,6 +162,7 @@ export function ContentManagerModal({
       customEntries: storage.customEntries.filter((e) => e.categoryId !== catId),
     });
     if (selectedCatId === catId) setSelectedCatId('all');
+    if (entryCatId === catId) setEntryCatId('icebreakers');
   };
 
   const toggleFormMode = (mode: DrinkingMode) => {
@@ -192,6 +205,7 @@ export function ContentManagerModal({
         ),
       });
     } else {
+      if (storage.customEntries.length >= MAX_CUSTOM_ENTRIES) return;
       const nextEntry: PromptEntry = {
         id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         categoryId: entryCatId,
@@ -234,12 +248,7 @@ export function ContentManagerModal({
     const blob = new Blob([JSON.stringify(storage, null, 2)], {
       type: 'application/json',
     });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `partyfun-drinking-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, `partyfun-drinking-backup-${new Date().toISOString().slice(0, 10)}.json`);
     setImportMsg('Backup downloaded.');
   };
 

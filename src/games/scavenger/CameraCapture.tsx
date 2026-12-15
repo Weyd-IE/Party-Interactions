@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { compressImageFile, compressImageSource, downloadBlob } from './imageUtils';
+import { downloadBlob } from '../../platform/downloadBlob';
+import { compressImageFile, compressImageSource } from './imageUtils';
 
 interface CameraCaptureProps {
   roundNumber: number;
@@ -15,6 +16,7 @@ export function CameraCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mountedRef = useRef(true);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
@@ -34,8 +36,15 @@ export function CameraCapture({
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       stopCamera();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
@@ -52,18 +61,24 @@ export function CameraCapture({
         video: { facingMode: mode },
         audio: false,
       });
+      if (!mountedRef.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
       streamRef.current = stream;
       setCameraActive(true);
       requestAnimationFrame(() => {
-        if (videoRef.current) {
+        if (mountedRef.current && videoRef.current) {
           videoRef.current.srcObject = stream;
           void videoRef.current.play();
         }
       });
     } catch {
-      setError(
-        'Camera permission was denied or unavailable. You can still use Upload photo.'
-      );
+      if (mountedRef.current) {
+        setError(
+          'Camera permission was denied or unavailable. You can still use Upload photo.'
+        );
+      }
     }
   };
 
@@ -237,7 +252,6 @@ export function CameraCapture({
               ref={fileInputRef}
               type="file"
               accept="image/*"
-              capture="environment"
               className="hidden"
               onChange={(e) => {
                 void handleFileChange(e.target.files?.[0]);

@@ -12,6 +12,11 @@ const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export const MAX_PHOTO_BYTES = 400 * 1024;
 export const PICK_OBJECTIVE_SEC = 60;
+export const IDLE_LOBBY_MS = 30 * 60 * 1000;
+export const EMPTY_ROOM_MS = 5 * 60 * 1000;
+export const GAME_OVER_EXPIRE_MS = 10 * 60 * 1000;
+export const HOST_FAILOVER_MS = 60 * 1000;
+export const LEADER_DISCONNECT_GRACE_MS = 15 * 1000;
 export const WINNER_POINTS = 100;
 export const FIRST_SPEED_BONUS = 30;
 export const SECOND_SPEED_BONUS = 15;
@@ -127,13 +132,72 @@ export function sanitizeConfigPatch(
   };
 }
 
+export function recomputeArrivalRanks(submissions: Record<string, SubmissionMeta>): void {
+  const ordered = Object.values(submissions).sort(
+    (a, b) => a.serverReceivedAt - b.serverReceivedAt || a.id.localeCompare(b.id)
+  );
+  ordered.forEach((sub, idx) => {
+    sub.arrivalRank = idx + 1;
+  });
+}
+
+export function pruneDisconnectedLobbyPlayers(state: RoomState, now: number): boolean {
+  if (state.phase !== 'LOBBY') return false;
+  let removed = false;
+  for (const [id, p] of Object.entries(state.players)) {
+    if (!p.connected && p.disconnectedAt !== null && now - p.disconnectedAt >= HOST_FAILOVER_MS) {
+      delete state.players[id];
+      removed = true;
+    }
+  }
+  if (removed) {
+    state.rotationQueue = state.rotationQueue.filter((id) => Boolean(state.players[id]));
+  }
+  return removed;
+}
+
+export async function readBodyUpTo(
+  request: Request,
+  maxBytes: number
+): Promise<Uint8Array | null> {
+  const stream = request.body;
+  if (!stream) return new Uint8Array(0);
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
 export function getHostPlayer(state: RoomState): Player | null {
   return Object.values(state.players).find((p) => p.isHost) ?? null;
 }
 
 export function promoteConnectedHostIfNeeded(state: RoomState, now: number): boolean {
   const host = getHostPlayer(state);
-  if (host && (host.connected || (host.disconnectedAt && now - host.disconnectedAt < 60_000))) {
+  if (
+    host &&
+    (host.connected || (host.disconnectedAt !== null && now - host.disconnectedAt < HOST_FAILOVER_MS))
+  ) {
     return false;
   }
   const candidates = Object.values(state.players)
@@ -146,6 +210,54 @@ export function promoteConnectedHostIfNeeded(state: RoomState, now: number): boo
   }
   candidates[0].isHost = true;
   return true;
+}
+
+export function computeNextAlarmAt(
+  state: RoomState,
+  connectedCount: number,
+  now: number
+): number {
+  const deadlines: number[] = [];
+
+  if (state.phaseEndsAt && state.phaseEndsAt > now) {
+    deadlines.push(state.phaseEndsAt);
+  }
+
+  if (connectedCount === 0) {
+    deadlines.push(state.lastActivityAt + EMPTY_ROOM_MS);
+  } else if (state.phase === 'GAME_OVER') {
+    deadlines.push(state.lastActivityAt + GAME_OVER_EXPIRE_MS);
+  } else {
+    deadlines.push(state.lastActivityAt + IDLE_LOBBY_MS);
+  }
+
+  // Schedule host failover (and LOBBY ghost pruning) for disconnected players
+  if (connectedCount > 0) {
+    const host = getHostPlayer(state);
+    if (host && !host.connected && host.disconnectedAt !== null) {
+      deadlines.push(host.disconnectedAt + HOST_FAILOVER_MS);
+    }
+    if (state.phase === 'LOBBY') {
+      for (const p of Object.values(state.players)) {
+        if (!p.connected && p.disconnectedAt !== null) {
+          deadlines.push(p.disconnectedAt + HOST_FAILOVER_MS);
+        }
+      }
+    }
+  }
+
+  // Schedule leader skip/reassignment if current leader is disconnected during objective pick or leader_only judging
+  const leaderCanBlock =
+    state.phase === 'PICKING_OBJECTIVE' ||
+    (state.phase === 'JUDGING' && state.config.judgingMode === 'leader_only');
+  if (leaderCanBlock && state.currentLeaderId && connectedCount > 0) {
+    const leader = state.players[state.currentLeaderId];
+    if (leader && !leader.connected && leader.disconnectedAt !== null) {
+      deadlines.push(leader.disconnectedAt + LEADER_DISCONNECT_GRACE_MS);
+    }
+  }
+
+  return Math.max(Math.min(...deadlines), now + 1000);
 }
 
 export function pickNextLeader(state: RoomState): string | null {
@@ -342,6 +454,7 @@ export function toPublicRoomState(state: RoomState, viewerId: string): PublicRoo
             roundNumber: s.roundNumber,
             arrivalRank: s.arrivalRank,
             isValid: s.isValid,
+            isOwn: s.playerId === viewerId,
             playerId: isAnonymousVoting ? null : s.playerId,
             playerName: isAnonymousVoting ? null : state.players[s.playerId]?.name ?? null,
             votes: showResults ? voteCounts.get(s.id) ?? 0 : null,
