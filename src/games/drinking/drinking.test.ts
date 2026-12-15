@@ -184,7 +184,7 @@ describe('Built-in card library rules', () => {
   const ALCOHOL_WORD_RE = /\b(drink|drinks|drinking|sip|sips|shot|shots|waterfall|beer|wine|liquor|booze|drunk|tipsy)\b/i;
   const REDUNDANT_SKIP_RE = /\b(or take the penalty|if you skip|if you pass)\b/i;
 
-  it('keeps Punishment and Relation decks cleanly separated with 15 cards per category', () => {
+  it('keeps Punishment and Relation decks cleanly separated with 25 cards per category', () => {
     expect(BUILT_IN_PUNISHMENT_CATEGORIES.every((c) => c.mode === 'punishment')).toBe(true);
     expect(BUILT_IN_RELATION_CATEGORIES.every((c) => c.mode === 'relation')).toBe(true);
     expect(
@@ -212,7 +212,7 @@ describe('Built-in card library rules', () => {
 
     for (const cat of BUILT_IN_CATEGORIES) {
       const count = BUILT_IN_ENTRIES.filter((e) => e.categoryId === cat.id).length;
-      expect(count).toBe(15);
+      expect(count).toBe(25);
     }
   });
 

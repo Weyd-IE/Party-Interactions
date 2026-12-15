@@ -29,7 +29,7 @@ const p = (
 });
 
 export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
-  // --- ICEBREAKERS (SFW, 15 cards) ---
+  // --- ICEBREAKERS (SFW, 25 cards) ---
   p('p-ib-1', 'icebreakers', 'question', 'What is the most embarrassing song currently sitting in your playlist?', 'Take 2 sips', 'Lose 1 pt & hum 5 seconds of it'),
   p('p-ib-2', 'icebreakers', 'question', 'Who in this room would survive the longest in a zombie apocalypse, and who gets caught first?', 'Take 2 sips', 'Lose 1 pt'),
   p('p-ib-3', 'icebreakers', 'question', 'What is a completely harmless hill you are willing to die on?', 'Take 1 sip', 'Do 5 jumping jacks'),
@@ -45,8 +45,18 @@ export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
   p('p-ib-13', 'icebreakers', 'question', 'What trend did you proudly follow in the past that makes you cringe today?', 'Take 1 sip', 'Do 5 jumping jacks'),
   p('p-ib-14', 'icebreakers', 'question', 'What is the funniest wrong assumption a stranger has ever made about you?', 'Take 1 sip', 'Lose 1 pt'),
   p('p-ib-15', 'icebreakers', 'question', 'Which movie, show, or game does everyone love that you secretly think is overrated?', 'Take 2 sips', 'Do 6 squats'),
+  p('p-ib-16', 'icebreakers', 'question', 'What is one completely useless fact living rent-free in your brain right now?', 'Take 1 sip', 'Lose 1 pt'),
+  p('p-ib-17', 'icebreakers', 'question', 'If you won a free flight leaving tomorrow morning, where would you go and who at this table gets the spare ticket?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ib-18', 'icebreakers', 'question', 'What is the most irrational fear you still carry into adulthood?', 'Take 1 sip', 'Do 5 jumping jacks'),
+  p('p-ib-19', 'icebreakers', 'question', 'Which person at this table would be the absolute worst roommate, and why?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ib-20', 'icebreakers', 'question', 'If you had to eat only one meal for the next 30 days, what is on your plate?', 'Take 1 sip', 'Do 5 squats'),
+  p('p-ib-21', 'icebreakers', 'question', 'What childhood nickname or phase do you hope nobody here ever discovers?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ib-22', 'icebreakers', 'question', 'What is the dumbest injury or accident you have ever given yourself?', 'Take 1 sip', 'Do 6 jumping jacks'),
+  p('p-ib-23', 'icebreakers', 'question', 'If your search history became a movie genre, what would the title be?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ib-24', 'icebreakers', 'question', 'What is one everyday task you procrastinate on way longer than any reasonable person should?', 'Take 1 sip', 'Lose 1 pt'),
+  p('p-ib-25', 'icebreakers', 'question', 'If everyone here formed a heist crew, what would your exact role be—and who blows the mission?', 'Take 2 sips', 'Do 6 squats'),
 
-  // --- DARES (SFW, 15 cards) ---
+  // --- DARES (SFW, 25 cards) ---
   p('p-wd-1', 'wild-dares', 'dare', 'Speak in a dramatic movie-trailer voice until your next turn.', 'Take 2 sips', 'Do 10 squats'),
   p('p-wd-2', 'wild-dares', 'dare', 'Let the player to your left pick your phone lock-screen wallpaper for the next 10 minutes.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-wd-3', 'wild-dares', 'dare', 'Do a 10-second impression of someone at this table until the group guesses who it is.', 'Take 2 sips', 'Do 8 squats'),
@@ -62,8 +72,18 @@ export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
   p('p-wd-13', 'wild-dares', 'dare', 'Give an overly sincere 15-second wedding toast to the player on your right.', 'Take 2 sips', 'Lose 1 pt'),
   p('p-wd-14', 'wild-dares', 'dare', 'Show your weekly screen-time breakdown to the table.', 'Take 2 sips', 'Lose 2 pts'),
   p('p-wd-15', 'wild-dares', 'dare', 'Invent a 3-second handshake with the player across from you and perform it twice without messing up.', 'Take 2 sips', 'Do 6 jumping jacks'),
+  p('p-wd-16', 'wild-dares', 'dare', 'Talk exclusively in questions until your next turn—one statement and you fail.', 'Take 2 sips', 'Do 8 squats'),
+  p('p-wd-17', 'wild-dares', 'dare', 'Do a 15-second dramatic slow-motion walk across the room as if walking away from an explosion.', 'Take 2 sips', 'Do 10 jumping jacks'),
+  p('p-wd-18', 'wild-dares', 'dare', 'Let the player on your right choose an accent you must hold for the next 2 rounds.', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-wd-19', 'wild-dares', 'dare', 'Show the group the oldest note saved in your phone\'s Notes app (skip passwords/private info).', 'Take 2 sips', 'Lose 2 pts'),
+  p('p-wd-20', 'wild-dares', 'dare', 'Act out a 15-second infomercial trying to sell the nearest random object on the table.', 'Take 2 sips', 'Do 8 squats'),
+  p('p-wd-21', 'wild-dares', 'dare', 'Stand on one foot with your eyes closed for 15 full seconds without putting the other foot down.', 'Take 2 sips', 'Spin in place 5 times'),
+  p('p-wd-22', 'wild-dares', 'dare', 'Recite the alphabet backward from Z to P in under 10 seconds without restarting.', 'Take 2 sips', 'Do 8 jumping jacks'),
+  p('p-wd-23', 'wild-dares', 'dare', 'Compliment every single person at the table in 20 seconds without repeating any adjective.', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-wd-24', 'wild-dares', 'dare', 'Read your most recently received promotional email or spam text like it is a tragic breakup letter.', 'Take 2 sips', 'Do 6 squats'),
+  p('p-wd-25', 'wild-dares', 'dare', 'Win a best-of-three rock-paper-scissors match against the player to your left.', 'Take 2 sips', 'Do 8 jumping jacks'),
 
-  // --- QUESTIONS / HOT SEAT (SFW, 15 cards) ---
+  // --- QUESTIONS / HOT SEAT (SFW, 25 cards) ---
   p('p-hs-1', 'hot-seat', 'question', 'What is the pettiest reason you have ever stopped talking to someone?', 'Take 2 sips', 'Lose 1 pt'),
   p('p-hs-2', 'hot-seat', 'question', 'What is one lie you told as a kid that your family still believes?', 'Take 2 sips', 'Lose 1 pt'),
   p('p-hs-3', 'hot-seat', 'question', 'What is the biggest white lie you have told this month?', 'Take 2 sips', 'Lose 1 pt'),
@@ -79,8 +99,18 @@ export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
   p('p-hs-13', 'hot-seat', 'question', 'What is one compliment you still remember years later because it hit so hard?', 'Take 1 sip', 'Lose 1 pt'),
   p('p-hs-14', 'hot-seat', 'question', 'What is the boldest excuse you ever used to bail on plans you simply did not feel like attending?', 'Take 2 sips', 'Do 6 jumping jacks'),
   p('p-hs-15', 'hot-seat', 'question', 'Which person at this table gave you the most inaccurate first impression, and what did you originally think?', 'Take 2 sips', 'Lose 2 pts'),
+  p('p-hs-16', 'hot-seat', 'question', 'What is the most money you have wasted on something you used once—or never used at all?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-hs-17', 'hot-seat', 'question', 'Have you ever pretended to hate something popular just to sound different? Name it.', 'Take 2 sips', 'Do 6 squats'),
+  p('p-hs-18', 'hot-seat', 'question', 'What is one text message you still regret sending to this day?', 'Take 2 sips', 'Lose 2 pts'),
+  p('p-hs-19', 'hot-seat', 'question', 'Who in this room do you think has the worst taste in dating, and why?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-hs-20', 'hot-seat', 'question', 'What is something you were completely wrong about in an argument and refused to admit at the time?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-hs-21', 'hot-seat', 'question', 'If you could anonymously read one person\'s group chat messages about you, would you do it—and whose?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-hs-22', 'hot-seat', 'question', 'What is the longest grudge you have ever held over something ridiculously small?', 'Take 2 sips', 'Do 6 jumping jacks'),
+  p('p-hs-23', 'hot-seat', 'question', 'What is one thing you are secretly jealous of that someone you know has?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-hs-24', 'hot-seat', 'question', 'What is the most chaotic thing you ever did during a school or work call when you thought your mic or camera was off?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-hs-25', 'hot-seat', 'question', 'If you had to rate your own texting reliability from 1 to 10, what score do you honestly deserve?', 'Take 1 sip', 'Do 5 squats'),
 
-  // --- SEXUAL (18+, 15 cards) ---
+  // --- SEXUAL (18+, 25 cards) ---
   p('p-ad-1', 'after-dark', 'dare', 'Whisper the boldest line you would actually use to seduce a consenting player next to you without breaking eye contact.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-ad-2', 'after-dark', 'question', 'Name a kink, fetish, or bedroom fantasy you are into—or genuinely curious to try—that nobody at this table knows about.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-ad-3', 'after-dark', 'dare', 'Give a slow 15-second neck and shoulder massage to a consenting player at the table while keeping a completely serious face.', 'Take 3 sips', 'Do 12 squats'),
@@ -96,8 +126,18 @@ export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
   p('p-ad-13', 'after-dark', 'question', 'What is the quickest way someone can turn you on without even touching you?', 'Take 2 sips', 'Lose 1 pt'),
   p('p-ad-14', 'after-dark', 'dare', 'Hold steady eye contact with a consenting player across from you for 20 seconds while telling them what you find most attractive about them.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-ad-15', 'after-dark', 'question', 'Describe your biggest bedroom dealbreaker—something a partner could ask for that would make you walk out on the spot.', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ad-16', 'after-dark', 'question', 'Are you more dominant, submissive, or a switch in bed—and what gave you that realization?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-ad-17', 'after-dark', 'dare', 'Trace a word slowly with your finger on a consenting player\'s forearm or upper back while they try to guess it.', 'Take 3 sips', 'Do 10 squats'),
+  p('p-ad-18', 'after-dark', 'question', 'What is the weirdest or funniest thing that has ever happened to you mid-hookup?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ad-19', 'after-dark', 'dare', 'Deliver a 10-second flirty voice-note impression as if you are texting someone at 1 a.m. to come over right now.', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-ad-20', 'after-dark', 'question', 'What is one roleplay scenario or fantasy setting you would actually enjoy trying with the right partner?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-ad-21', 'after-dark', 'dare', 'Let a consenting player blindfold you (or keep your eyes shut) and guess which player\'s hand you are holding.', 'Take 3 sips', 'Do 10 jumping jacks'),
+  p('p-ad-22', 'after-dark', 'question', 'Have you ever hooked up with someone you regretted by the next morning? Share the story without naming names.', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-ad-23', 'after-dark', 'question', 'What part of your body—or a partner\'s body—is the biggest instant turn-on for you?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-ad-24', 'after-dark', 'dare', 'Give a consenting player of your choice a slow kiss on the cheek, hand, or collarbone.', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-ad-25', 'after-dark', 'question', 'What is the boldest thing a partner has ever asked you to do in bed—and did you say yes?', 'Take 3 sips', 'Lose 2 pts'),
 
-  // --- CONTROVERSIAL (18+, 15 cards) ---
+  // --- CONTROVERSIAL (18+, 25 cards) ---
   p('p-con-1', 'punishment-controversial', 'question', 'What controversial opinion about dating, marriage, or modern relationships do you genuinely hold that would divide this room?', 'Take 3 sips', 'Lose 2 pts'),
   p('p-con-2', 'punishment-controversial', 'question', 'Where do you honestly draw the line on cheating—flirting, secret texting, emotional affairs, or only physical acts—and have you ever crossed your own line?', 'Take 3 sips', 'Lose 2 pts'),
   p('p-con-3', 'punishment-controversial', 'question', 'Have you ever stayed with someone mostly for convenience, money, or physical chemistry even though you knew it had no future? Tell the truth.', 'Take 3 sips', 'Lose 2 pts'),
@@ -113,4 +153,14 @@ export const BUILT_IN_PUNISHMENT_ENTRIES: PromptEntry[] = [
   p('p-con-13', 'punishment-controversial', 'question', 'If a partner\'s past involved something that genuinely makes you uncomfortable, do you have the right to judge them for it? Explain why or why not.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-con-14', 'punishment-controversial', 'question', 'Have you ever cut someone out of your life and painted yourself as the victim even though you were partly to blame? Tell the real version.', 'Take 3 sips', 'Lose 2 pts'),
   p('p-con-15', 'punishment-controversial', 'question', 'If you had to give one brutally honest piece of advice to the person on your left right now, what would it be?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-con-16', 'punishment-controversial', 'question', 'Do you think people can truly change their core character, or do they just learn how to hide their flaws better?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-17', 'punishment-controversial', 'question', 'What is a stereotype or generalization you hate admitting has proven true in your own life?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-con-18', 'punishment-controversial', 'question', 'If you found out your partner earned triple what you make and hid it from you for a year, would you break up or stay?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-19', 'punishment-controversial', 'question', 'Do you believe most people are genuinely good, or simply afraid of getting caught?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-20', 'punishment-controversial', 'question', 'What is one hard boundary in dating—income, height, politics, religion, or body count—that you refuse to compromise on even if people call you shallow?', 'Take 3 sips', 'Lose 2 pts'),
+  p('p-con-21', 'punishment-controversial', 'question', 'Have you ever stayed quiet when a friend was clearly in the wrong just to avoid awkwardness? What happened?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-22', 'punishment-controversial', 'question', 'Should long-term couples share phone passcodes and locations freely, or is demanding that a sign of broken trust?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-23', 'punishment-controversial', 'question', 'What is a belief you used to defend passionately that you now realize was completely wrong?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-24', 'punishment-controversial', 'question', 'If a close friend started dating your ex two years after you broke up, would the friendship survive or end immediately?', 'Take 2 sips', 'Lose 1 pt'),
+  p('p-con-25', 'punishment-controversial', 'question', 'What is one uncomfortable reality about adulthood that nobody warned you about—and that you still resent?', 'Take 2 sips', 'Lose 1 pt'),
 ];

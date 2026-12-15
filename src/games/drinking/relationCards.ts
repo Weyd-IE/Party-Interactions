@@ -29,7 +29,7 @@ const r = (
 });
 
 export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
-  // --- NEVER HAVE I EVER (SFW, 15 cards) ---
+  // --- NEVER HAVE I EVER (SFW, 25 cards) ---
   r('r-nhie-1', 'rel-nhie', 'question', 'Never have I ever pretended to recognize someone whose name I completely forgot.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
   r('r-nhie-2', 'rel-nhie', 'question', 'Never have I ever rehearsed an argument in the shower and still lost it in real life.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
   r('r-nhie-3', 'rel-nhie', 'question', 'Never have I ever waved back at someone who was waving at the person behind me.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
@@ -45,8 +45,18 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-nhie-13', 'rel-nhie', 'question', 'Never have I ever eaten food off the floor and silently invoked the five-second rule.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
   r('r-nhie-14', 'rel-nhie', 'question', 'Never have I ever re-gifted a present I did not want.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-nhie-15', 'rel-nhie', 'question', 'Never have I ever muted a group chat for months and still claimed I never got the message.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-16', 'rel-nhie', 'question', 'Never have I ever tripped in public and looked back at the ground like it was the sidewalk\'s fault.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-17', 'rel-nhie', 'question', 'Never have I ever pushed a door clearly labeled "Pull" more than once in front of strangers.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-18', 'rel-nhie', 'question', 'Never have I ever forgotten someone\'s name less than five seconds after they told me.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-19', 'rel-nhie', 'question', 'Never have I ever Googled myself just to see what pops up.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-20', 'rel-nhie', 'question', 'Never have I ever faked a dead battery or bad signal to escape an awkward conversation.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-21', 'rel-nhie', 'question', 'Never have I ever said "you too" when a server or ticket clerk told me to enjoy my meal or movie.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-22', 'rel-nhie', 'question', 'Never have I ever eaten someone else\'s labeled food or leftovers without confessing.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-23', 'rel-nhie', 'question', 'Never have I ever accidentally called a teacher, boss, or coworker "Mom" or "Dad".', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-24', 'rel-nhie', 'question', 'Never have I ever stayed in the car for five extra minutes just to finish a song.', 'Take 1 sip if you have', 'Take 1 penalty if you have'),
+  r('r-nhie-25', 'rel-nhie', 'question', 'Never have I ever broken something at someone else\'s place and quietly walked away.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
 
-  // --- GROUP CHALLENGES (SFW, 15 cards) ---
+  // --- GROUP CHALLENGES (SFW, 25 cards) ---
   r('r-tc-1', 'chaos-rules', 'instruction', 'Last person to touch the floor with one hand loses!', 'Last player takes 2 sips', 'Last player takes 1 penalty'),
   r('r-tc-2', 'chaos-rules', 'instruction', 'On 3, point at the person most likely to forget their own birthday.', 'Most votes takes 2 sips', 'Most votes takes 1 penalty'),
   r('r-tc-3', 'chaos-rules', 'instruction', 'Category Blitz: Name breakfast cereals going clockwise. First to hesitate or repeat loses!', 'Loser takes 2 sips', 'Loser takes 1 penalty'),
@@ -62,8 +72,18 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-tc-13', 'chaos-rules', 'instruction', 'On 3, point at the biggest drama magnet at this table.', 'Most votes takes 2 sips', 'Most votes takes 1 penalty'),
   r('r-tc-14', 'chaos-rules', 'instruction', 'Category Blitz: Name fast-food chains going clockwise. First to hesitate or repeat loses!', 'Loser takes 2 sips', 'Loser takes 1 penalty'),
   r('r-tc-15', 'chaos-rules', 'instruction', 'Whoever has the most browser tabs open on their phone right now takes the hit.', 'Most tabs takes 2 sips', 'Most tabs takes 1 penalty'),
+  r('r-tc-16', 'chaos-rules', 'instruction', 'Last person to touch something blue loses!', 'Last player takes 2 sips', 'Last player takes 1 penalty'),
+  r('r-tc-17', 'chaos-rules', 'instruction', 'On 3, point at the person most likely to reply "sorry, just saw this" two weeks late.', 'Most votes takes 2 sips', 'Most votes takes 1 penalty'),
+  r('r-tc-18', 'chaos-rules', 'instruction', 'Category Blitz: Name car brands going clockwise. First to hesitate or repeat loses!', 'Loser takes 2 sips', 'Loser takes 1 penalty'),
+  r('r-tc-19', 'chaos-rules', 'instruction', 'Everyone wearing glasses, contacts, or a watch right now is caught.', 'Take 1 sip if wearing any', 'Take 1 penalty if wearing any'),
+  r('r-tc-20', 'chaos-rules', 'instruction', 'On 3, point at the person most likely to adopt five stray animals without telling anyone.', 'Most votes takes 2 sips', 'Most votes takes 1 penalty'),
+  r('r-tc-21', 'chaos-rules', 'instruction', 'Last person to cross their arms loses!', 'Last player takes 2 sips', 'Last player takes 1 penalty'),
+  r('r-tc-22', 'chaos-rules', 'instruction', 'Category Blitz: Name pizza toppings going clockwise. First to hesitate or repeat loses!', 'Loser takes 2 sips', 'Loser takes 1 penalty'),
+  r('r-tc-23', 'chaos-rules', 'instruction', 'Whoever had the most recent birthday takes this round.', 'Most recent birthday takes 2 sips', 'Most recent birthday takes 1 penalty'),
+  r('r-tc-24', 'chaos-rules', 'instruction', 'Everyone who currently has an alarm set before 8 a.m. tomorrow is caught.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-tc-25', 'chaos-rules', 'instruction', 'On 3, point at the person most likely to get kicked out of a trivia night for arguing with the host.', 'Most votes takes 2 sips', 'Most votes takes 1 penalty'),
 
-  // --- GUILTY IF... (SFW, 15 cards) ---
+  // --- GUILTY IF... (SFW, 25 cards) ---
   r('r-gl-1', 'rel-guilty', 'question', 'Anyone who currently has more than 20 unread text messages.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-gl-2', 'rel-guilty', 'question', 'Anyone who has ever ghosted someone and later bumped into them in public.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-gl-3', 'rel-guilty', 'question', 'Anyone who has regretted a haircut or outfit the second they walked into a party.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
@@ -79,8 +99,18 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-gl-13', 'rel-guilty', 'question', 'Anyone who has told a story and exaggerated the details to make it sound way cooler.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-gl-14', 'rel-guilty', 'question', 'Anyone who has ever walked into a room and completely forgotten why they went in there today.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
   r('r-gl-15', 'rel-guilty', 'question', 'Anyone who has stayed awake way past midnight scrolling even though they had an early morning.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-16', 'rel-guilty', 'question', 'Anyone who currently has clean laundry sitting in a basket or chair waiting to be folded.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-17', 'rel-guilty', 'question', 'Anyone who has re-read their own funny text or post just to admire how good it was.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-18', 'rel-guilty', 'question', 'Anyone who has left a voice note over two minutes long that could have been one text.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-19', 'rel-guilty', 'question', 'Anyone who has bought something just to hit the free-shipping minimum.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-20', 'rel-guilty', 'question', 'Anyone who has silently celebrated when someone else canceled plans first.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-21', 'rel-guilty', 'question', 'Anyone who has checked their reflection in a car window or store glass today.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-22', 'rel-guilty', 'question', 'Anyone who still pays for a subscription they forgot to cancel.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-23', 'rel-guilty', 'question', 'Anyone who has opened the fridge twice in five minutes hoping new food appeared.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-24', 'rel-guilty', 'question', 'Anyone who has screenshot a recipe, workout, or life hack and never looked at it again.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
+  r('r-gl-25', 'rel-guilty', 'question', 'Anyone who has pretended to read the terms, an email, or a long message before replying "sounds good".', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
 
-  // --- SEXUAL (18+, 15 cards) ---
+  // --- SEXUAL (18+, 25 cards) ---
   r('r-sc-1', 'spicy-confessions', 'question', 'Never have I ever hooked up with someone whose name I did not know—or forgot by morning.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-sc-2', 'spicy-confessions', 'question', 'Anyone who has a kink or fetish they have never admitted out loud to a partner.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-sc-3', 'spicy-confessions', 'question', 'Never have I ever been walked in on—or walked in on someone else—in the middle of hooking up.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
@@ -96,8 +126,18 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-sc-13', 'spicy-confessions', 'question', 'Never have I ever had a crush on—or hooked up with—someone significantly older or younger than me.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-sc-14', 'spicy-confessions', 'question', 'Anyone who has recorded—or been asked to record—an intimate video or spicy voice note.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-sc-15', 'spicy-confessions', 'question', 'Never have I ever hooked up with two different people within the same 24 hours.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
+  r('r-sc-16', 'spicy-confessions', 'question', 'Never have I ever tried roleplay or dirty talk and accidentally burst out laughing mid-scene.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-17', 'spicy-confessions', 'question', 'Anyone who has left—or received—a visible hickey and had to cover it up the next day.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-18', 'spicy-confessions', 'question', 'Never have I ever hooked up while roommates, friends, or family were in the next room.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-19', 'spicy-confessions', 'question', 'Anyone who has ever paid for adult content, a strip club, or an exclusive spicy subscription.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-20', 'spicy-confessions', 'question', 'Never have I ever kissed or hooked up with someone at this table—or seriously thought about it.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
+  r('r-sc-21', 'spicy-confessions', 'question', 'Anyone who has ever had a friends-with-benefits arrangement that got messy when feelings showed up.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-22', 'spicy-confessions', 'question', 'Never have I ever gone skinny-dipping or hooked up in a pool, hot tub, or on a beach.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-23', 'spicy-confessions', 'question', 'Anyone who has a specific outfit, uniform, or voice type that is an instant fetish or weakness.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-24', 'spicy-confessions', 'question', 'Never have I ever accidentally sent a flirty or explicit message to the wrong person or group chat.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
+  r('r-sc-25', 'spicy-confessions', 'question', 'Anyone who has been in a threesome—or would genuinely say yes if the right opportunity came up tonight.', 'Take 3 sips if guilty', 'Take 2 penalties if guilty'),
 
-  // --- CONTROVERSIAL (18+, 15 cards) ---
+  // --- CONTROVERSIAL (18+, 25 cards) ---
   r('r-con-1', 'relation-controversial', 'question', 'Anyone who genuinely believes most people would cheat if they were guaranteed never to get caught.', 'Take 2 sips if you agree', 'Take 1 penalty if you agree'),
   r('r-con-2', 'relation-controversial', 'question', 'Anyone who has ever snooped through a partner\'s phone, messages, or browser history behind their back.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-con-3', 'relation-controversial', 'question', 'Anyone who thinks staying close friends with an ex while in a new relationship is a dealbreaker.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
@@ -113,4 +153,14 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-con-13', 'relation-controversial', 'question', 'Anyone who thinks social media has ruined modern dating more than it has helped.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
   r('r-con-14', 'relation-controversial', 'question', 'Never have I ever judged someone immediately based on their job, income, or family background.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-con-15', 'relation-controversial', 'question', 'Anyone who believes "once a cheater, always a cheater" is completely true with zero exceptions.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-16', 'relation-controversial', 'question', 'Anyone who thinks couples should always have full access to each other\'s unlocked phones.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-17', 'relation-controversial', 'question', 'Never have I ever lied on a resume, job interview, or official form and gotten away with it.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-18', 'relation-controversial', 'question', 'Anyone who believes you should always cut off family members if they repeatedly cross your boundaries.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-19', 'relation-controversial', 'question', 'Anyone who thinks looks matter far more in attraction than most people are honest enough to say.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-20', 'relation-controversial', 'question', 'Never have I ever stayed silent while watching a friend walk straight into a bad relationship I knew would fail.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-21', 'relation-controversial', 'question', 'Anyone who believes a prenuptial agreement should be standard for every marriage, no matter how in love you are.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-22', 'relation-controversial', 'question', 'Never have I ever manipulated a situation or played innocent to win an argument I knew I caused.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-23', 'relation-controversial', 'question', 'Anyone who thinks close platonic friendships between two single people who are each other\'s type rarely stay purely platonic.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-24', 'relation-controversial', 'question', 'Anyone who would refuse to date someone whose political or moral views directly clash with their own.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-25', 'relation-controversial', 'question', 'Never have I ever kept a major secret from a partner because I knew telling the truth would end the relationship.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
 ];
