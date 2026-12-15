@@ -4,6 +4,7 @@ export type DrinkingMode = 'punishment' | 'relation';
 export interface Category {
   id: string;
   name: string;
+  mode: DrinkingMode;
   isMature: boolean;
   isCustom: boolean;
   enabled: boolean;

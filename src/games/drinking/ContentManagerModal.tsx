@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { PixelModal } from '../../platform/components/PixelModal';
 import { downloadBlob } from '../../platform/downloadBlob';
 import {
@@ -18,6 +18,7 @@ import type {
 interface ContentManagerModalProps {
   open: boolean;
   onClose: () => void;
+  activeMode: DrinkingMode;
   storage: DrinkingGameStorage;
   categories: Category[];
   entries: PromptEntry[];
@@ -31,6 +32,7 @@ type StatusFilter = 'all' | 'enabled' | 'disabled' | 'custom';
 export function ContentManagerModal({
   open,
   onClose,
+  activeMode,
   storage,
   categories,
   entries,
@@ -38,10 +40,10 @@ export function ContentManagerModal({
   onRequestAgeGate,
 }: ContentManagerModalProps) {
   const [activeTab, setActiveTab] = useState<ManagerTab>('categories');
+  const [deckMode, setDeckMode] = useState<DrinkingMode>(activeMode);
 
   // Card list filters
   const [selectedCatId, setSelectedCatId] = useState<string>('all');
-  const [modeFilter, setModeFilter] = useState<DrinkingMode | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const [typeFilter, setTypeFilter] = useState<PromptType | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -58,8 +60,8 @@ export function ContentManagerModal({
   const [editingId, setEditingId] = useState<string | null>(null);
   const [entryText, setEntryText] = useState('');
   const [entryType, setEntryType] = useState<PromptType>('question');
+  const [entryMode, setEntryMode] = useState<DrinkingMode>(activeMode);
   const [entryCatId, setEntryCatId] = useState<string>('icebreakers');
-  const [entryModes, setEntryModes] = useState<DrinkingMode[]>(['punishment']);
   const [entryDrinkPen, setEntryDrinkPen] = useState('');
   const [entryNonAlcPen, setEntryNonAlcPen] = useState('');
 
@@ -68,9 +70,28 @@ export function ContentManagerModal({
   const [importMode, setImportMode] = useState<'merge' | 'replace'>('merge');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  const categoryNameById = useMemo(
-    () => new Map(categories.map((c) => [c.id, c.name])),
+  useEffect(() => {
+    if (open) {
+      setDeckMode(activeMode);
+      setSelectedCatId('all');
+      setCardFormOpen(false);
+      setConfirmDeleteKey(null);
+    }
+  }, [open, activeMode]);
+
+  const categoryById = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
     [categories]
+  );
+
+  const modeCategories = useMemo(
+    () => categories.filter((c) => c.mode === deckMode),
+    [categories, deckMode]
+  );
+
+  const formCategories = useMemo(
+    () => categories.filter((c) => c.mode === entryMode),
+    [categories, entryMode]
   );
 
   const countsByCategory = useMemo(() => {
@@ -89,17 +110,25 @@ export function ContentManagerModal({
     return new Set(categories.filter((c) => c.isMature).map((c) => c.id));
   }, [categories, storage.ageVerified18Plus]);
 
+  const modeEntries = useMemo(
+    () =>
+      entries.filter((e) => {
+        const ownerMode = categoryById.get(e.categoryId)?.mode ?? e.modes[0] ?? 'punishment';
+        return ownerMode === deckMode;
+      }),
+    [entries, categoryById, deckMode]
+  );
+
   const visibleEntriesCount = useMemo(
-    () => entries.filter((e) => !lockedMatureCatIds.has(e.categoryId)).length,
-    [entries, lockedMatureCatIds]
+    () => modeEntries.filter((e) => !lockedMatureCatIds.has(e.categoryId)).length,
+    [modeEntries, lockedMatureCatIds]
   );
 
   const filteredEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return entries.filter((item) => {
+    return modeEntries.filter((item) => {
       if (lockedMatureCatIds.has(item.categoryId)) return false;
       if (selectedCatId !== 'all' && item.categoryId !== selectedCatId) return false;
-      if (modeFilter !== 'all' && !item.modes.includes(modeFilter)) return false;
       if (statusFilter === 'enabled' && !item.enabled) return false;
       if (statusFilter === 'disabled' && item.enabled) return false;
       if (statusFilter === 'custom' && !item.isCustom) return false;
@@ -107,21 +136,26 @@ export function ContentManagerModal({
       if (q && !item.text.toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [entries, lockedMatureCatIds, selectedCatId, modeFilter, statusFilter, typeFilter, search]);
+  }, [modeEntries, lockedMatureCatIds, selectedCatId, statusFilter, typeFilter, search]);
 
   const hasActiveFilters =
     selectedCatId !== 'all' ||
-    modeFilter !== 'all' ||
     statusFilter !== 'all' ||
     typeFilter !== 'all' ||
     search.trim().length > 0;
 
   const clearFilters = () => {
     setSelectedCatId('all');
-    setModeFilter('all');
     setStatusFilter('all');
     setTypeFilter('all');
     setSearch('');
+  };
+
+  const switchDeckMode = (nextMode: DrinkingMode) => {
+    if (nextMode === deckMode) return;
+    setDeckMode(nextMode);
+    setSelectedCatId('all');
+    setConfirmDeleteKey(null);
   };
 
   const switchTab = (tab: ManagerTab) => {
@@ -203,6 +237,7 @@ export function ContentManagerModal({
     const nextCat: Category = {
       id,
       name,
+      mode: deckMode,
       isMature: newCatMature,
       isCustom: true,
       enabled: !newCatMature || storage.ageVerified18Plus,
@@ -224,24 +259,33 @@ export function ContentManagerModal({
     });
     setConfirmDeleteKey(null);
     if (selectedCatId === catId) setSelectedCatId('all');
-    if (entryCatId === catId) setEntryCatId(categories[0]?.id ?? 'icebreakers');
+    if (entryCatId === catId) {
+      const fallback = categories.find((c) => c.id !== catId && c.mode === entryMode);
+      setEntryCatId(fallback?.id ?? (entryMode === 'punishment' ? 'icebreakers' : 'rel-nhie'));
+    }
   };
 
-  const toggleFormMode = (mode: DrinkingMode) => {
-    setEntryModes((prev) => {
-      if (prev.includes(mode)) {
-        return prev.length > 1 ? prev.filter((m) => m !== mode) : prev;
-      }
-      return [...prev, mode];
-    });
+  const handleFormModeChange = (nextMode: DrinkingMode) => {
+    setEntryMode(nextMode);
+    const matching = categories.filter((c) => c.mode === nextMode);
+    if (!matching.some((c) => c.id === entryCatId)) {
+      const firstOpen = matching.find((c) => !lockedMatureCatIds.has(c.id)) ?? matching[0];
+      if (firstOpen) setEntryCatId(firstOpen.id);
+    }
   };
 
   const openNewCardForm = () => {
+    const matching = categories.filter((c) => c.mode === deckMode);
+    const defaultCat =
+      selectedCatId !== 'all' && matching.some((c) => c.id === selectedCatId)
+        ? selectedCatId
+        : (matching.find((c) => !lockedMatureCatIds.has(c.id)) ?? matching[0])?.id ??
+          (deckMode === 'punishment' ? 'icebreakers' : 'rel-nhie');
     setEditingId(null);
     setEntryText('');
     setEntryType(typeFilter !== 'all' ? typeFilter : 'question');
-    setEntryCatId(selectedCatId !== 'all' ? selectedCatId : categories[0]?.id ?? 'icebreakers');
-    setEntryModes(modeFilter !== 'all' ? [modeFilter] : ['punishment']);
+    setEntryMode(deckMode);
+    setEntryCatId(defaultCat);
     setEntryDrinkPen('');
     setEntryNonAlcPen('');
     setConfirmDeleteKey(null);
@@ -249,11 +293,16 @@ export function ContentManagerModal({
   };
 
   const startEditEntry = (entry: PromptEntry) => {
+    const ownerMode = categoryById.get(entry.categoryId)?.mode ?? entry.modes[0] ?? deckMode;
+    const matching = categories.filter((c) => c.mode === ownerMode);
+    const validCatId = matching.some((c) => c.id === entry.categoryId)
+      ? entry.categoryId
+      : matching[0]?.id ?? (ownerMode === 'punishment' ? 'icebreakers' : 'rel-nhie');
     setEditingId(entry.id);
     setEntryText(entry.text);
     setEntryType(entry.type);
-    setEntryCatId(entry.categoryId);
-    setEntryModes(entry.modes);
+    setEntryMode(ownerMode);
+    setEntryCatId(validCatId);
     setEntryDrinkPen(entry.drinkingPenalty ?? '');
     setEntryNonAlcPen(entry.nonAlcoholicPenalty ?? '');
     setConfirmDeleteKey(null);
@@ -279,7 +328,7 @@ export function ContentManagerModal({
                 text,
                 type: entryType,
                 categoryId: entryCatId,
-                modes: entryModes,
+                modes: [entryMode],
                 drinkingPenalty: entryDrinkPen.trim() || undefined,
                 nonAlcoholicPenalty: entryNonAlcPen.trim() || undefined,
               }
@@ -292,7 +341,7 @@ export function ContentManagerModal({
         id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         categoryId: entryCatId,
         type: entryType,
-        modes: entryModes,
+        modes: [entryMode],
         text,
         drinkingPenalty: entryDrinkPen.trim() || undefined,
         nonAlcoholicPenalty: entryNonAlcPen.trim() || undefined,
@@ -305,6 +354,7 @@ export function ContentManagerModal({
         customEntries: [nextEntry, ...storage.customEntries],
       });
     }
+    setDeckMode(entryMode);
     closeCardForm();
   };
 
@@ -392,7 +442,7 @@ export function ContentManagerModal({
               activeTab === 'categories' ? 'pixel-btn--warning' : 'pixel-btn--ghost'
             }`}
           >
-            Categories ({categories.length})
+            Categories ({modeCategories.length})
           </button>
           <button
             type="button"
@@ -418,6 +468,37 @@ export function ContentManagerModal({
           </button>
         </div>
 
+        {/* DECK MODE SWITCHER (Punishment vs Relation) */}
+        {activeTab !== 'backup' && !cardFormOpen && (
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-secondary)] p-2.5 border-2 border-[var(--pixel-gray-dark)]">
+            <span className="font-display text-[10px] text-[var(--text-secondary)]">
+              Deck
+            </span>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Deck mode">
+              <button
+                type="button"
+                aria-pressed={deckMode === 'punishment'}
+                onClick={() => switchDeckMode('punishment')}
+                className={`pixel-btn pixel-btn--sm ${
+                  deckMode === 'punishment' ? 'pixel-btn--primary' : 'pixel-btn--ghost'
+                }`}
+              >
+                Punishment
+              </button>
+              <button
+                type="button"
+                aria-pressed={deckMode === 'relation'}
+                onClick={() => switchDeckMode('relation')}
+                className={`pixel-btn pixel-btn--sm ${
+                  deckMode === 'relation' ? 'pixel-btn--primary' : 'pixel-btn--ghost'
+                }`}
+              >
+                Relation
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* CATEGORIES TAB */}
         {activeTab === 'categories' && (
           <div className="space-y-4">
@@ -437,7 +518,7 @@ export function ContentManagerModal({
             </div>
 
             <div className="space-y-2">
-              {categories.map((cat) => {
+              {modeCategories.map((cat) => {
                 const locked = cat.isMature && !storage.ageVerified18Plus;
                 const counts = countsByCategory.get(cat.id) ?? { total: 0, enabled: 0 };
                 const delKey = `cat:${cat.id}`;
@@ -548,7 +629,7 @@ export function ContentManagerModal({
               className="bg-[var(--bg-secondary)] p-3 border-2 border-[var(--pixel-gray-dark)] space-y-2"
             >
               <h3 className="font-display text-[10px] text-[var(--accent-primary)]">
-                Add custom category
+                Add custom {deckMode === 'punishment' ? 'Punishment' : 'Relation'} category
               </h3>
               <div className="flex flex-wrap items-center gap-2">
                 <input
@@ -627,6 +708,32 @@ export function ContentManagerModal({
               />
             </div>
 
+            <div className="space-y-1">
+              <span className="block font-display text-[10px] text-[var(--text-secondary)]">
+                Game mode
+              </span>
+              <div className="flex flex-wrap items-center gap-4 font-body text-xl pt-1">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="card-game-mode"
+                    checked={entryMode === 'punishment'}
+                    onChange={() => handleFormModeChange('punishment')}
+                  />
+                  Punishment
+                </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="card-game-mode"
+                    checked={entryMode === 'relation'}
+                    onChange={() => handleFormModeChange('relation')}
+                  />
+                  Relation
+                </label>
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label
@@ -660,37 +767,13 @@ export function ContentManagerModal({
                   onChange={(e) => setEntryCatId(e.target.value)}
                   className="pixel-input"
                 >
-                  {categories.map((c) => (
+                  {formCategories.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                       {c.isMature ? ' (18+)' : ''}
                     </option>
                   ))}
                 </select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <span className="block font-display text-[10px] text-[var(--text-secondary)]">
-                Game modes
-              </span>
-              <div className="flex flex-wrap items-center gap-4 font-body text-xl pt-1">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={entryModes.includes('punishment')}
-                    onChange={() => toggleFormMode('punishment')}
-                  />
-                  Punishment
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={entryModes.includes('relation')}
-                    onChange={() => toggleFormMode('relation')}
-                  />
-                  Relation
-                </label>
               </div>
             </div>
 
@@ -799,7 +882,7 @@ export function ContentManagerModal({
                 aria-label="Search cards"
               />
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <select
                   value={selectedCatId}
                   onChange={(e) => setSelectedCatId(e.target.value)}
@@ -807,24 +890,13 @@ export function ContentManagerModal({
                   aria-label="Category filter"
                 >
                   <option value="all">All categories</option>
-                  {categories
+                  {modeCategories
                     .filter((c) => !lockedMatureCatIds.has(c.id))
                     .map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
-                </select>
-
-                <select
-                  value={modeFilter}
-                  onChange={(e) => setModeFilter(e.target.value as DrinkingMode | 'all')}
-                  className="pixel-input text-base py-1"
-                  aria-label="Mode filter"
-                >
-                  <option value="all">All modes</option>
-                  <option value="punishment">Punishment</option>
-                  <option value="relation">Relation</option>
                 </select>
 
                 <select
@@ -874,7 +946,7 @@ export function ContentManagerModal({
                 filteredEntries.map((item) => {
                   const delKey = `entry:${item.id}`;
                   const confirming = confirmDeleteKey === delKey;
-                  const catName = categoryNameById.get(item.categoryId) ?? 'Custom';
+                  const catName = categoryById.get(item.categoryId)?.name ?? 'Custom';
 
                   return (
                     <div

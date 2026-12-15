@@ -496,6 +496,7 @@ export function DrinkingGamePage() {
       <ContentManagerModal
         open={managerOpen}
         onClose={() => setManagerOpen(false)}
+        activeMode={mode}
         storage={storage}
         categories={categories}
         entries={allEntries}

@@ -9,6 +9,7 @@ export const MAX_CUSTOM_ENTRIES = 2000;
 const CategorySchema = z.object({
   id: z.string().min(1).max(64),
   name: z.string().trim().min(1).max(40),
+  mode: z.enum(['punishment', 'relation']).default('punishment'),
   isMature: z.boolean(),
   isCustom: z.literal(true),
   enabled: z.boolean(),

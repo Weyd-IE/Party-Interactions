@@ -8,7 +8,7 @@ export function getEligibleEntries(
 ): PromptEntry[] {
   const activeCategoryIds = new Set(
     categories
-      .filter((c) => c.enabled && (!c.isMature || ageVerified18Plus))
+      .filter((c) => c.enabled && c.mode === mode && (!c.isMature || ageVerified18Plus))
       .map((c) => c.id)
   );
 
