@@ -187,6 +187,12 @@ describe('Built-in card library rules', () => {
   it('keeps Punishment and Relation decks cleanly separated with 15 cards per category', () => {
     expect(BUILT_IN_PUNISHMENT_CATEGORIES.every((c) => c.mode === 'punishment')).toBe(true);
     expect(BUILT_IN_RELATION_CATEGORIES.every((c) => c.mode === 'relation')).toBe(true);
+    expect(
+      BUILT_IN_PUNISHMENT_CATEGORIES.filter((c) => c.isMature).map((c) => c.name)
+    ).toEqual(['Sexual', 'Controversial']);
+    expect(
+      BUILT_IN_RELATION_CATEGORIES.filter((c) => c.isMature).map((c) => c.name)
+    ).toEqual(['Sexual', 'Controversial']);
 
     const punishmentCatIds = new Set(BUILT_IN_PUNISHMENT_CATEGORIES.map((c) => c.id));
     const relationCatIds = new Set(BUILT_IN_RELATION_CATEGORIES.map((c) => c.id));

@@ -148,9 +148,21 @@ export function DrinkingGamePage() {
 
   const confirmAgeGate = () => {
     const pendingCatId = ageGatePendingCat;
+    // Keep other mature built-in categories disabled on first unlock even for older saved localStorage
+    const otherMatureBuiltInIds = !storage.ageVerified18Plus
+      ? categories
+          .filter((c) => !c.isCustom && c.isMature && c.id !== pendingCatId)
+          .map((c) => c.id)
+      : [];
     let nextStorage: DrinkingGameStorage = {
       ...storage,
       ageVerified18Plus: true,
+      preferences: {
+        ...storage.preferences,
+        disabledBuiltInCategoryIds: Array.from(
+          new Set([...storage.preferences.disabledBuiltInCategoryIds, ...otherMatureBuiltInIds])
+        ),
+      },
     };
     if (pendingCatId) {
       const target = categories.find((c) => c.id === pendingCatId);

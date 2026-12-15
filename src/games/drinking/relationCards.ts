@@ -4,7 +4,8 @@ export const BUILT_IN_RELATION_CATEGORIES: Category[] = [
   { id: 'rel-nhie', name: 'Never Have I Ever', mode: 'relation', isMature: false, isCustom: false, enabled: true },
   { id: 'chaos-rules', name: 'Group Challenges', mode: 'relation', isMature: false, isCustom: false, enabled: true },
   { id: 'rel-guilty', name: 'Guilty If...', mode: 'relation', isMature: false, isCustom: false, enabled: true },
-  { id: 'spicy-confessions', name: 'Confessions (18+)', mode: 'relation', isMature: true, isCustom: false, enabled: false },
+  { id: 'spicy-confessions', name: 'Sexual', mode: 'relation', isMature: true, isCustom: false, enabled: false },
+  { id: 'relation-controversial', name: 'Controversial', mode: 'relation', isMature: true, isCustom: false, enabled: false },
 ];
 
 const r = (
@@ -79,7 +80,7 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-gl-14', 'rel-guilty', 'question', 'Anyone who has ever walked into a room and completely forgotten why they went in there today.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
   r('r-gl-15', 'rel-guilty', 'question', 'Anyone who has stayed awake way past midnight scrolling even though they had an early morning.', 'Take 1 sip if guilty', 'Take 1 penalty if guilty'),
 
-  // --- CONFESSIONS (18+, 15 cards) ---
+  // --- SEXUAL (18+, 15 cards) ---
   r('r-sc-1', 'spicy-confessions', 'question', 'Never have I ever hooked up with someone whose name I did not know—or forgot by morning.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-sc-2', 'spicy-confessions', 'question', 'Anyone who has a kink or fetish they have never admitted out loud to a partner.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
   r('r-sc-3', 'spicy-confessions', 'question', 'Never have I ever been walked in on—or walked in on someone else—in the middle of hooking up.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
@@ -87,12 +88,29 @@ export const BUILT_IN_RELATION_ENTRIES: PromptEntry[] = [
   r('r-sc-5', 'spicy-confessions', 'question', 'Never have I ever faked it in bed just to wrap things up faster.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
   r('r-sc-6', 'spicy-confessions', 'question', 'Anyone who has hooked up with a friend\'s ex, a coworker, or someone strictly off-limits.', 'Take 3 sips if guilty', 'Take 2 penalties if guilty'),
   r('r-sc-7', 'spicy-confessions', 'question', 'Never have I ever gone on a date or stayed over purely for the hookup with zero intention of a relationship.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
-  r('r-sc-8', 'spicy-confessions', 'question', 'Anyone who has ever snooped through a partner\'s phone, messages, or browser history behind their back.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
-  r('r-sc-9', 'spicy-confessions', 'question', 'Never have I ever hooked up with someone in a car, a public restroom, or outdoors.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
-  r('r-sc-10', 'spicy-confessions', 'question', 'Anyone who has fantasized about someone else while being intimate with their partner.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
-  r('r-sc-11', 'spicy-confessions', 'question', 'Never have I ever bought or used handcuffs, a blindfold, or an adult toy with a partner.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
-  r('r-sc-12', 'spicy-confessions', 'question', 'Anyone who genuinely believes most people would cheat if they were guaranteed never to get caught.', 'Take 2 sips if you agree', 'Take 1 penalty if you agree'),
-  r('r-sc-13', 'spicy-confessions', 'question', 'Never have I ever gone back to an ex strictly for a late-night hookup after swearing I was done with them.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
-  r('r-sc-14', 'spicy-confessions', 'question', 'Anyone who has lied about their body count—either higher or lower—to impress or reassure someone.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
-  r('r-sc-15', 'spicy-confessions', 'question', 'Never have I ever had a crush on—or hooked up with—someone significantly older or younger than me.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-8', 'spicy-confessions', 'question', 'Never have I ever hooked up with someone in a car, a public restroom, or outdoors.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-9', 'spicy-confessions', 'question', 'Anyone who has fantasized about someone else while being intimate with their partner.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-10', 'spicy-confessions', 'question', 'Never have I ever bought or used handcuffs, a blindfold, or an adult toy with a partner.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-11', 'spicy-confessions', 'question', 'Never have I ever gone back to an ex strictly for a late-night hookup after swearing I was done with them.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-12', 'spicy-confessions', 'question', 'Anyone who has lied about their body count—either higher or lower—to impress or reassure someone.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-13', 'spicy-confessions', 'question', 'Never have I ever had a crush on—or hooked up with—someone significantly older or younger than me.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-sc-14', 'spicy-confessions', 'question', 'Anyone who has recorded—or been asked to record—an intimate video or spicy voice note.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-sc-15', 'spicy-confessions', 'question', 'Never have I ever hooked up with two different people within the same 24 hours.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
+
+  // --- CONTROVERSIAL (18+, 15 cards) ---
+  r('r-con-1', 'relation-controversial', 'question', 'Anyone who genuinely believes most people would cheat if they were guaranteed never to get caught.', 'Take 2 sips if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-2', 'relation-controversial', 'question', 'Anyone who has ever snooped through a partner\'s phone, messages, or browser history behind their back.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-con-3', 'relation-controversial', 'question', 'Anyone who thinks staying close friends with an ex while in a new relationship is a dealbreaker.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-4', 'relation-controversial', 'question', 'Never have I ever emotionally cheated—or kept a backup crush warm—while in a committed relationship.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-5', 'relation-controversial', 'question', 'Anyone who believes splitting the bill 50/50 on a first date kills the romance.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-6', 'relation-controversial', 'question', 'Anyone who has secretly felt relieved or satisfied when someone they disliked failed at something.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-con-7', 'relation-controversial', 'question', 'Anyone who thinks money buys happiness way more reliably than people like to admit.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-8', 'relation-controversial', 'question', 'Never have I ever stayed friends with someone I actively talked badly about behind their back.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-9', 'relation-controversial', 'question', 'Anyone who believes a partner\'s past dating history should absolutely matter before getting serious.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-10', 'relation-controversial', 'question', 'Anyone who thinks white lies are necessary to keep a long-term relationship alive.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-11', 'relation-controversial', 'question', 'Never have I ever knowingly been "the other person" or flirted heavily with someone I knew was taken.', 'Take 3 sips if you have', 'Take 2 penalties if you have'),
+  r('r-con-12', 'relation-controversial', 'question', 'Anyone who would take a million dollars in exchange for never speaking to one of their current friends again.', 'Take 2 sips if guilty', 'Take 1 penalty if guilty'),
+  r('r-con-13', 'relation-controversial', 'question', 'Anyone who thinks social media has ruined modern dating more than it has helped.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
+  r('r-con-14', 'relation-controversial', 'question', 'Never have I ever judged someone immediately based on their job, income, or family background.', 'Take 2 sips if you have', 'Take 1 penalty if you have'),
+  r('r-con-15', 'relation-controversial', 'question', 'Anyone who believes "once a cheater, always a cheater" is completely true with zero exceptions.', 'Take 1 sip if you agree', 'Take 1 penalty if you agree'),
 ];
